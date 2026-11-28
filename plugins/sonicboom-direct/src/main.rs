@@ -17,7 +17,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     thread,
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 
 use serde_json::{json, Map, Value};
@@ -57,7 +57,11 @@ impl Plugin for SonicBoomDirectPlugin {
         fs::create_dir_all(data_dir.join("generated")).map_err(|error| {
             PluginError::other(format!("could not create generated directory: {error}"))
         })?;
+        let large_models_cached = large_models_cached(&data_dir.join("models"));
         self.data_dir = Some(data_dir);
+        if large_models_cached {
+            self.start_preparation()?;
+        }
         Ok(())
     }
 
@@ -87,6 +91,9 @@ impl SonicBoomDirectPlugin {
                     })),
                 )
             }
+            EngineState::Failed(error) => Err(PluginError::other(format!(
+                "model preparation failed: {error}"
+            ))),
             state => Ok(ActionResult::summary(preparation_summary(&state))
                 .result(preparation_result(&state))),
         }
@@ -164,13 +171,22 @@ impl SonicBoomDirectPlugin {
             .map_err(|error| PluginError::invalid_request(error.to_string()))?;
 
         self.start_preparation()?;
-        let engine = match self.engine_state()? {
-            EngineState::Ready(engine) => engine,
-            state => {
-                return Err(PluginError::other(format!(
-                    "SonicBoom model is not ready: {}. Run prepare and wait for status to become ready.",
-                    preparation_summary(&state)
-                )))
+        let cached = large_models_cached(&self.data_dir()?.join("models"));
+        let ready_deadline = Instant::now() + Duration::from_secs(20);
+        let engine = loop {
+            match self.engine_state()? {
+                EngineState::Ready(engine) => break engine,
+                EngineState::Downloading { .. } | EngineState::Loading
+                    if cached && Instant::now() < ready_deadline =>
+                {
+                    thread::sleep(Duration::from_millis(200));
+                }
+                state => {
+                    return Err(PluginError::other(format!(
+                        "SonicBoom model is not ready: {}. Run prepare and wait for status to become ready.",
+                        preparation_summary(&state)
+                    )))
+                }
             }
         };
         let output = engine
@@ -300,6 +316,11 @@ impl SonicBoomDirectPlugin {
             .clone()
             .ok_or_else(|| PluginError::other("plugin data directory is not initialized"))
     }
+}
+
+fn large_models_cached(model_dir: &Path) -> bool {
+    model_dir.join("onnx/vector_estimator.onnx").is_file()
+        && model_dir.join("onnx/vocoder.onnx").is_file()
 }
 
 fn set_preparation_failed(state: &Mutex<EngineState>, error: String) {
