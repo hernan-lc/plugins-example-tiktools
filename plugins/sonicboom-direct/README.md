@@ -37,9 +37,11 @@ tiktools plugin action sonicboom.direct.speak --live \
   --config '{"text":"hola","voice":"F1","language":"es","volume":"1","overlap":"allow"}'
 ```
 
-`prepare` can take several minutes on the first run because it downloads and
-loads the model. Later runs reuse the same plugin-local model directory.
-`status` reports whether the engine is loaded in the current plugin process.
+`prepare` starts model download/loading in the plugin process and returns its
+current state instead of blocking past the action timeout. On the first run,
+repeat `status --live` until it reports `ready`; large model downloads can take
+several minutes on slow connections. Later runs reuse the verified files in the
+plugin-local model directory.
 
 ## Automation template
 

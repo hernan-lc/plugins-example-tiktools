@@ -15,7 +15,8 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Mutex},
+    thread,
     time::{Duration, SystemTime},
 };
 
@@ -28,9 +29,21 @@ const DEFAULT_INFERENCE_STEPS: usize = 5;
 const GENERATED_MAX_AGE: Duration = Duration::from_secs(60 * 60);
 const GENERATED_MAX_BYTES: u64 = 64 * 1024 * 1024;
 
+#[derive(Clone, Default)]
+enum EngineState {
+    #[default]
+    Idle,
+    Downloading {
+        progress: f32,
+    },
+    Loading,
+    Ready(Arc<SonicBoomEngine>),
+    Failed(String),
+}
+
 #[derive(Default)]
 struct SonicBoomDirectPlugin {
-    engine: Option<Arc<SonicBoomEngine>>,
+    state: Arc<Mutex<EngineState>>,
     audio: AudioEngine,
     data_dir: Option<PathBuf>,
 }
@@ -52,7 +65,7 @@ impl Plugin for SonicBoomDirectPlugin {
         match call.action_type() {
             Some("sonicboom.direct.prepare") => self.prepare(),
             Some("sonicboom.direct.status") => self.status(),
-            Some("sonicboom.direct.speak") => self.speak(call.config()),
+            Some("sonicboom.direct.speak") => self.speak(&call),
             Some("sonicboom.direct.audio-play") => self.play_audio(call.config()),
             Some(action) => Err(PluginError::unsupported(action)),
             None => Err(PluginError::invalid_request("action has no typeId")),
@@ -62,15 +75,21 @@ impl Plugin for SonicBoomDirectPlugin {
 
 impl SonicBoomDirectPlugin {
     fn prepare(&mut self) -> PluginResult<ActionResult> {
-        let engine = self.ensure_engine()?;
-        let voices = engine.voices().map(str::to_owned).collect::<Vec<_>>();
-        Ok(
-            ActionResult::summary("SonicBoom direct TTS is ready").result(json!({
-                "ready": true,
-                "provider": engine.provider_id(),
-                "voices": voices,
-            })),
-        )
+        self.start_preparation()?;
+        match self.engine_state()? {
+            EngineState::Ready(engine) => {
+                let voices = engine.voices().map(str::to_owned).collect::<Vec<_>>();
+                Ok(
+                    ActionResult::summary("SonicBoom direct TTS is ready").result(json!({
+                        "ready": true,
+                        "provider": engine.provider_id(),
+                        "voices": voices,
+                    })),
+                )
+            }
+            state => Ok(ActionResult::summary(preparation_summary(&state))
+                .result(preparation_result(&state))),
+        }
     }
 
     fn status(&mut self) -> PluginResult<ActionResult> {
@@ -85,7 +104,8 @@ impl SonicBoomDirectPlugin {
                     .count()
             })
             .unwrap_or_default();
-        let ready = self.engine.is_some();
+        let state = self.engine_state()?;
+        let ready = matches!(state, EngineState::Ready(_));
         Ok(ActionResult::summary(if ready {
             "SonicBoom direct TTS is ready"
         } else {
@@ -96,10 +116,14 @@ impl SonicBoomDirectPlugin {
             "modelDir": model_dir,
             "generatedDir": generated_dir,
             "generatedFiles": generated_files,
+            "preparation": preparation_result(&state),
         })))
     }
 
-    fn speak(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+    fn speak(&mut self, call: &ActionCall) -> PluginResult<ActionResult> {
+        let mut rendered = Value::Object(call.config().clone());
+        render_templates(&mut rendered, &call.event);
+        let config = rendered.as_object().expect("config object");
         let text = required_string(config, "text")?;
         let text = strip_prefix(&text, optional_string(config, "stripPrefix").as_deref());
         if text.is_empty() {
@@ -139,7 +163,16 @@ impl SonicBoomDirectPlugin {
             .validate()
             .map_err(|error| PluginError::invalid_request(error.to_string()))?;
 
-        let engine = self.ensure_engine()?;
+        self.start_preparation()?;
+        let engine = match self.engine_state()? {
+            EngineState::Ready(engine) => engine,
+            state => {
+                return Err(PluginError::other(format!(
+                    "SonicBoom model is not ready: {}",
+                    preparation_summary(&state)
+                )))
+            }
+        };
         let output = engine
             .synthesize(&request)
             .map_err(|error| PluginError::other(format!("speech synthesis failed: {error}")))?;
@@ -182,7 +215,7 @@ impl SonicBoomDirectPlugin {
         };
         let outcome = self
             .audio
-            .play_file_to_completion(Path::new(&file_ref.path), volume, overlap)
+            .play_file(Path::new(&file_ref.path), volume, overlap)
             .map_err(|error| PluginError::other(error.to_string()))?;
         let summary = if outcome.played {
             format!("played {}", file_ref.name)
@@ -203,23 +236,63 @@ impl SonicBoomDirectPlugin {
         })))
     }
 
-    fn ensure_engine(&mut self) -> PluginResult<Arc<SonicBoomEngine>> {
-        if let Some(engine) = &self.engine {
-            return Ok(Arc::clone(engine));
+    fn engine_state(&self) -> PluginResult<EngineState> {
+        Ok(self
+            .state
+            .lock()
+            .map_err(|_| PluginError::other("engine state lock poisoned"))?
+            .clone())
+    }
+
+    fn start_preparation(&mut self) -> PluginResult<()> {
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| PluginError::other("engine state lock poisoned"))?;
+        if matches!(
+            *state,
+            EngineState::Downloading { .. } | EngineState::Loading | EngineState::Ready(_)
+        ) {
+            return Ok(());
         }
         let model_dir = self.data_dir()?.join("models");
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(|error| PluginError::other(format!("could not start runtime: {error}")))?;
-        let engine = runtime
-            .block_on(SonicBoomEngine::prepare(
+        let worker_state = Arc::clone(&self.state);
+        *state = EngineState::Downloading { progress: 0.0 };
+        drop(state);
+        thread::spawn(move || {
+            let runtime = match tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                Ok(runtime) => runtime,
+                Err(error) => {
+                    set_preparation_failed(&worker_state, error.to_string());
+                    return;
+                }
+            };
+            let progress_state = Arc::clone(&worker_state);
+            let result = runtime.block_on(SonicBoomEngine::prepare(
                 EngineConfig::new(model_dir),
-                |_| {},
-            ))
-            .map_err(|error| PluginError::other(format!("model preparation failed: {error}")))?;
-        self.engine = Some(Arc::clone(&engine));
-        Ok(engine)
+                move |progress| {
+                    if let Ok(mut state) = progress_state.lock() {
+                        *state = if progress >= 1.0 {
+                            EngineState::Loading
+                        } else {
+                            EngineState::Downloading { progress }
+                        };
+                    }
+                },
+            ));
+            match result {
+                Ok(engine) => {
+                    if let Ok(mut state) = worker_state.lock() {
+                        *state = EngineState::Ready(engine);
+                    }
+                }
+                Err(error) => set_preparation_failed(&worker_state, error.to_string()),
+            }
+        });
+        Ok(())
     }
 
     fn data_dir(&self) -> PluginResult<PathBuf> {
@@ -227,6 +300,91 @@ impl SonicBoomDirectPlugin {
             .clone()
             .ok_or_else(|| PluginError::other("plugin data directory is not initialized"))
     }
+}
+
+fn set_preparation_failed(state: &Mutex<EngineState>, error: String) {
+    if let Ok(mut state) = state.lock() {
+        *state = EngineState::Failed(error);
+    }
+}
+
+fn preparation_summary(state: &EngineState) -> String {
+    match state {
+        EngineState::Idle => "model preparation has not started".to_owned(),
+        EngineState::Downloading { progress } => format!(
+            "downloading model ({progress:.0}%)",
+            progress = progress * 100.0
+        ),
+        EngineState::Loading => "loading model".to_owned(),
+        EngineState::Ready(_) => "model is ready".to_owned(),
+        EngineState::Failed(error) => format!("model preparation failed: {error}"),
+    }
+}
+
+fn preparation_result(state: &EngineState) -> Value {
+    json!({
+        "status": match state {
+            EngineState::Idle => "idle",
+            EngineState::Downloading { .. } => "downloading",
+            EngineState::Loading => "loading",
+            EngineState::Ready(_) => "ready",
+            EngineState::Failed(_) => "failed",
+        },
+        "progress": match state {
+            EngineState::Downloading { progress } => Some(*progress),
+            EngineState::Ready(_) => Some(1.0),
+            _ => None,
+        },
+        "error": match state {
+            EngineState::Failed(error) => Some(error.clone()),
+            _ => None,
+        },
+    })
+}
+
+fn render_templates(value: &mut Value, event: &Value) {
+    match value {
+        Value::String(text) if text.contains("{{") => *text = render_string(text, event),
+        Value::Array(items) => items
+            .iter_mut()
+            .for_each(|item| render_templates(item, event)),
+        Value::Object(map) => map
+            .values_mut()
+            .for_each(|item| render_templates(item, event)),
+        _ => {}
+    }
+}
+
+fn render_string(source: &str, event: &Value) -> String {
+    let mut output = String::new();
+    let mut rest = source;
+    while let Some(start) = rest.find("{{") {
+        output.push_str(&rest[..start]);
+        let expression = &rest[start + 2..];
+        let Some(end) = expression.find("}}") else {
+            output.push_str(&rest[start..]);
+            return output;
+        };
+        if let Some(value) = read_event_path(event, expression[..end].trim()) {
+            match value {
+                Value::Null => {}
+                Value::String(text) => output.push_str(text),
+                other => output.push_str(&other.to_string()),
+            }
+        }
+        rest = &expression[end + 2..];
+    }
+    output.push_str(rest);
+    output.truncate(8 * 1024);
+    output
+}
+
+fn read_event_path<'a>(event: &'a Value, path: &str) -> Option<&'a Value> {
+    let mut current = event;
+    for part in path.strip_prefix("event.").unwrap_or(path).split('.') {
+        current = current.get(part)?;
+    }
+    Some(current)
 }
 
 fn strip_prefix(text: &str, prefix: Option<&str>) -> String {
@@ -365,6 +523,14 @@ mod tests {
             .flatten()
             .all(|entry| entry.path().extension().is_none_or(|value| value != "tmp")));
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn event_templates_render_before_speech_config_is_read() {
+        let mut value = json!({"text":"{{ event.data.comment }}","voice":"F1"});
+        render_templates(&mut value, &json!({"data":{"comment":"!voice hola"}}));
+        assert_eq!(value["text"], "!voice hola");
+        assert_eq!(value["voice"], "F1");
     }
 
     #[test]
