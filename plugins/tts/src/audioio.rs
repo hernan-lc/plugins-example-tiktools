@@ -144,14 +144,15 @@ pub fn decode_and_resample(
         .map_err(|error| anyhow!("could not create audio decoder: {error}"))?;
     let track_id = track.id;
 
-    let mut samples: Vec<f32> = Vec::new();
+    let mut mono: Vec<f32> = Vec::new();
+    let mut decoded_frames = 0usize;
     let mut sample_rate = codec_params.sample_rate.unwrap_or(0);
     let mut channels = codec_params
         .channels
         .as_ref()
         .map(|channels| channels.count())
         .unwrap_or(0);
-    loop {
+    'outer: loop {
         let packet = match format.next_packet() {
             Ok(Some(packet)) => packet,
             Ok(None) => break,
@@ -169,9 +170,29 @@ pub fn decode_and_resample(
                     return Err(anyhow!("audio track has no channels"));
                 }
                 let count = decoded.samples_interleaved();
-                let offset = samples.len();
-                samples.resize(offset + count, 0.0);
-                decoded.copy_to_slice_interleaved(&mut samples[offset..]);
+                let mut packet_samples = vec![0.0; count];
+                decoded.copy_to_slice_interleaved(&mut packet_samples);
+                let rate = f64::from(sample_rate);
+                let start_frame = (start_seconds * rate).round_ties_even() as usize;
+                let end_frame = duration_seconds
+                    .map(|duration| ((start_seconds + duration) * rate).round_ties_even() as usize);
+                for frame in packet_samples.chunks_exact(channels) {
+                    let frame_index = decoded_frames;
+                    decoded_frames += 1;
+                    if frame_index < start_frame {
+                        continue;
+                    }
+                    if end_frame.is_some_and(|end| frame_index >= end) {
+                        break 'outer;
+                    }
+                    mono.push(frame.iter().sum::<f32>() / frame.len() as f32);
+                }
+                if duration_seconds.is_none() && decoded_frames as f64 / rate > MAX_INPUT_SECONDS {
+                    return Err(anyhow!(
+                        "input audio exceeds the {} minute conversion limit",
+                        MAX_INPUT_SECONDS / 60.0
+                    ));
+                }
             }
             Err(SymphoniaError::DecodeError(_)) | Err(SymphoniaError::ResetRequired) => continue,
             Err(SymphoniaError::IoError(error))
@@ -182,29 +203,12 @@ pub fn decode_and_resample(
             Err(error) => return Err(anyhow!("could not decode audio: {error}")),
         }
     }
-    if sample_rate == 0 || channels == 0 || samples.is_empty() {
+    if sample_rate == 0 || channels == 0 || decoded_frames == 0 {
         return Err(anyhow!("no audio samples could be decoded"));
     }
-    if samples.len() as f64 / (f64::from(sample_rate) * channels as f64) > MAX_INPUT_SECONDS {
-        return Err(anyhow!(
-            "input audio exceeds the {} minute conversion limit",
-            MAX_INPUT_SECONDS / 60.0
-        ));
-    }
-    let mut mono: Vec<f32> = samples
-        .chunks(channels)
-        .filter(|frame| !frame.is_empty())
-        .map(|frame| frame.iter().sum::<f32>() / frame.len() as f32)
-        .collect();
-    let source_duration = mono.len() as f64 / f64::from(sample_rate);
-    let start = (start_seconds * f64::from(sample_rate)).round_ties_even() as usize;
-    if start >= mono.len() {
+    let source_duration = decoded_frames as f64 / f64::from(sample_rate);
+    if mono.is_empty() {
         return Err(anyhow!("startSeconds is beyond the end of the audio"));
-    }
-    mono.drain(..start);
-    if let Some(duration) = duration_seconds {
-        let keep = (duration * f64::from(sample_rate)).round_ties_even() as usize;
-        mono.truncate(keep.max(1));
     }
     if mono.iter().any(|sample| !sample.is_finite()) {
         return Err(anyhow!("decoded audio contains invalid samples"));
