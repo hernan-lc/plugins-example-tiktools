@@ -216,7 +216,10 @@ impl ReverbEngine {
             text::LONGEST_FRAMES,
             text::PIECE_FRAMES,
         );
-        let sampler_config = sampler::SamplerConfig::default();
+        let sampler_config = sampler::SamplerConfig {
+            steps: request.inference_steps,
+            ..Default::default()
+        };
         sampler_config.validate().map_err(|error| anyhow!(error))?;
         let seed = request.seed.unwrap_or_else(rand::random);
         let mut output: Vec<f32> = Vec::new();
