@@ -20,9 +20,12 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
+mod asr;
+mod audioio;
 mod engine;
 mod reverb;
 
+use asr::AsrEngine;
 use engine::{SynthesisRequest, TtsEngine};
 use reverb::ReverbEngine;
 use serde_json::{json, Map, Value};
@@ -98,9 +101,22 @@ fn state_provider(state: &EngineState) -> Option<&str> {
     }
 }
 
+#[derive(Clone, Default)]
+enum AsrState {
+    #[default]
+    Idle,
+    Downloading {
+        progress: f32,
+    },
+    Loading,
+    Ready(Arc<AsrEngine>),
+    Failed(String),
+}
+
 #[derive(Default)]
 struct LocalTtsPlugin {
     state: Arc<Mutex<EngineState>>,
+    asr_state: Arc<Mutex<AsrState>>,
     audio: AudioEngine,
     data_dir: Option<PathBuf>,
 }
@@ -124,6 +140,12 @@ impl Plugin for LocalTtsPlugin {
             Some("tts.status") => self.status(&call),
             Some("tts.speak") => self.speak(&call),
             Some("tts.audio-play") => self.play_audio(call.config()),
+            Some("tts.audio-download") => self.audio_download(call.config()),
+            Some("tts.audio-convert") => self.audio_convert(call.config()),
+            Some("tts.asr-prepare") => self.asr_prepare(),
+            Some("tts.asr-status") => self.asr_status(),
+            Some("tts.asr-transcribe") => self.asr_transcribe(call.config()),
+            Some("tts.reference-prepare") => self.reference_prepare(call.config()),
             Some(action) => Err(PluginError::unsupported(action)),
             None => Err(PluginError::invalid_request("action has no typeId")),
         }
@@ -275,6 +297,249 @@ impl LocalTtsPlugin {
                     .volume(volume)
                     .overlap(overlap),
             )))
+    }
+
+    fn audio_download(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        let url = required_string(config, "url")?;
+        let download_dir = self.data_dir()?.join("references/downloads");
+        let (path, bytes, content_type) = audioio::download_audio(&url, &download_dir)
+            .map_err(|error| PluginError::other(format!("audio download failed: {error}")))?;
+        Ok(ActionResult::summary("Audio downloaded").result(json!({
+            "path": path,
+            "bytes": bytes,
+            "contentType": content_type,
+        })))
+    }
+
+    fn audio_convert(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        let (path, converted, bytes) = self.convert_audio(config, false)?;
+        Ok(
+            ActionResult::summary("Audio converted to WAV").result(json!({
+                "path": path,
+                "bytes": bytes,
+                "sampleRate": converted.sample_rate,
+                "channels": converted.channels,
+                "sourceDuration": converted.source_duration,
+                "duration": converted.samples.len() as f64 / f64::from(converted.sample_rate),
+            })),
+        )
+    }
+
+    fn reference_prepare(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        let (path, converted, bytes) = self.convert_audio(config, true)?;
+        let engine = self.ready_asr_engine()?;
+        let language = asr::validate_language(optional_string(config, "language").as_deref())
+            .map_err(|error| PluginError::invalid_request(error.to_string()))?;
+        let wav = fs::read(&path).map_err(|error| {
+            PluginError::other(format!("could not read converted WAV: {error}"))
+        })?;
+        let transcription = engine
+            .transcribe_wav(&wav, language.as_deref())
+            .map_err(|error| PluginError::other(format!("ASR transcription failed: {error}")))?;
+        let transcript = transcription.text.trim().to_owned();
+        if transcript.is_empty() {
+            return Err(PluginError::other(
+                "ASR produced an empty reference transcript",
+            ));
+        }
+        let path_string = path.to_string_lossy().into_owned();
+        Ok(
+            ActionResult::summary("Reference audio and transcript prepared").result(json!({
+                "referenceAudio": path_string,
+                "referenceTranscript": transcript,
+                "language": transcription.language,
+                "duration": transcription.duration,
+                "sampleRate": converted.sample_rate,
+                "sourceDuration": converted.source_duration,
+                "bytes": bytes,
+                "speakConfig": {
+                    "provider": reverb::PROVIDER_ID,
+                    "referenceAudio": path_string,
+                    "referenceTranscript": transcript,
+                    "language": transcription.language,
+                },
+            })),
+        )
+    }
+
+    fn convert_audio(
+        &self,
+        config: &Map<String, Value>,
+        enforce_reference_duration: bool,
+    ) -> PluginResult<(PathBuf, audioio::ConvertedAudio, usize)> {
+        let input = self.resolve_audio_input(config)?;
+        let start = optional_f64(config, "startSeconds").unwrap_or(0.0);
+        let duration = optional_f64(config, "durationSeconds");
+        let converted = audioio::decode_and_resample(&input, start, duration)
+            .map_err(|error| PluginError::other(format!("audio conversion failed: {error}")))?;
+        let seconds = converted.samples.len() as f64 / f64::from(converted.sample_rate);
+        if enforce_reference_duration && !(2.0..=30.0).contains(&seconds) {
+            return Err(PluginError::invalid_request(format!(
+                "reference audio must be 2-30 seconds after trimming (got {seconds:.1}s); use startSeconds/durationSeconds"
+            )));
+        }
+        let wav = asr::encode_wav_16bit_mono(&converted.samples, converted.sample_rate)
+            .map_err(|error| PluginError::other(format!("could not encode WAV: {error}")))?;
+        let reference_dir = self.data_dir()?.join("references");
+        fs::create_dir_all(&reference_dir).map_err(|error| {
+            PluginError::other(format!("could not create reference directory: {error}"))
+        })?;
+        let path = reference_dir.join(format!("reference-{}.wav", uuid::Uuid::new_v4().simple()));
+        fs::write(&path, &wav).map_err(|error| {
+            PluginError::other(format!("could not write reference WAV: {error}"))
+        })?;
+        Ok((path, converted, wav.len()))
+    }
+
+    fn resolve_audio_input(&self, config: &Map<String, Value>) -> PluginResult<PathBuf> {
+        if let Some(url) = optional_string(config, "url") {
+            let download_dir = self.data_dir()?.join("references/downloads");
+            let (path, _, _) = audioio::download_audio(&url, &download_dir)
+                .map_err(|error| PluginError::other(format!("audio download failed: {error}")))?;
+            return Ok(path);
+        }
+        let value = ["path", "filePath", "audioPath"]
+            .into_iter()
+            .find_map(|key| optional_string(config, key))
+            .ok_or_else(|| PluginError::invalid_request("missing path or url"))?;
+        let path = PathBuf::from(value);
+        if path.is_absolute() {
+            Ok(path)
+        } else {
+            Ok(std::env::current_dir()
+                .unwrap_or_else(|_| PathBuf::from("."))
+                .join(path))
+        }
+    }
+
+    fn asr_prepare(&mut self) -> PluginResult<ActionResult> {
+        self.start_asr_preparation()?;
+        let state = self.asr_state_snapshot()?;
+        if matches!(state, AsrState::Failed(_)) {
+            return Err(PluginError::other(asr_preparation_summary(&state)));
+        }
+        Ok(ActionResult::summary(asr_preparation_summary(&state))
+            .result(asr_preparation_result(&state)))
+    }
+
+    fn asr_status(&mut self) -> PluginResult<ActionResult> {
+        let state = self.asr_state_snapshot()?;
+        Ok(
+            ActionResult::summary(asr_preparation_summary(&state)).result(json!({
+                "ready": matches!(state, AsrState::Ready(_)),
+                "model": asr::MODEL_ID,
+                "languages": asr::SUPPORTED_LANGUAGES,
+                "preparation": asr_preparation_result(&state),
+            })),
+        )
+    }
+
+    fn asr_transcribe(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        let path = self.resolve_audio_input(config)?;
+        let extension = path
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or_default();
+        if !extension.eq_ignore_ascii_case("wav") {
+            return Err(PluginError::invalid_request(
+                "asr-transcribe expects a WAV file; run audio-convert first for other formats",
+            ));
+        }
+        let bytes = fs::read(&path)
+            .map_err(|error| PluginError::other(format!("could not read WAV: {error}")))?;
+        if bytes.len() > 16 * 1024 * 1024 {
+            return Err(PluginError::invalid_request("WAV input exceeds 16 MiB"));
+        }
+        let language = asr::validate_language(optional_string(config, "language").as_deref())
+            .map_err(|error| PluginError::invalid_request(error.to_string()))?;
+        let engine = self.ready_asr_engine()?;
+        let transcription = engine
+            .transcribe_wav(&bytes, language.as_deref())
+            .map_err(|error| PluginError::other(format!("ASR transcription failed: {error}")))?;
+        Ok(ActionResult::summary("Audio transcribed").result(json!({
+            "text": transcription.text,
+            "language": transcription.language,
+            "duration": transcription.duration,
+        })))
+    }
+
+    fn ready_asr_engine(&mut self) -> PluginResult<Arc<AsrEngine>> {
+        self.start_asr_preparation()?;
+        let deadline = Instant::now() + Duration::from_secs(20);
+        loop {
+            match self.asr_state_snapshot()? {
+                AsrState::Ready(engine) => return Ok(engine),
+                AsrState::Downloading { .. } | AsrState::Loading if Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(200));
+                }
+                state => {
+                    return Err(PluginError::other(format!(
+                        "ASR model is not ready: {}. Run asr-prepare and wait for asr-status to become ready.",
+                        asr_preparation_summary(&state)
+                    )))
+                }
+            }
+        }
+    }
+
+    fn asr_state_snapshot(&self) -> PluginResult<AsrState> {
+        Ok(self
+            .asr_state
+            .lock()
+            .map_err(|_| PluginError::other("ASR state lock poisoned"))?
+            .clone())
+    }
+
+    fn start_asr_preparation(&mut self) -> PluginResult<()> {
+        let mut state = self
+            .asr_state
+            .lock()
+            .map_err(|_| PluginError::other("ASR state lock poisoned"))?;
+        if matches!(
+            *state,
+            AsrState::Downloading { .. } | AsrState::Loading | AsrState::Ready(_)
+        ) {
+            return Ok(());
+        }
+        let model_dir = self.data_dir()?.join("models/asr");
+        let worker_state = Arc::clone(&self.asr_state);
+        *state = AsrState::Downloading { progress: 0.0 };
+        drop(state);
+        let spawn_result = thread::Builder::new()
+            .name("tts-asr-preparation".to_owned())
+            .spawn(move || {
+                let progress_state = Arc::clone(&worker_state);
+                let result = asr::ensure_models(&model_dir, move |progress| {
+                    if let Ok(mut state) = progress_state.lock() {
+                        *state = if progress >= 1.0 {
+                            AsrState::Loading
+                        } else {
+                            AsrState::Downloading { progress }
+                        };
+                    }
+                })
+                .and_then(|_| AsrEngine::load(&model_dir));
+                match result {
+                    Ok(engine) => {
+                        if let Ok(mut state) = worker_state.lock() {
+                            *state = AsrState::Ready(Arc::new(engine));
+                        }
+                    }
+                    Err(error) => {
+                        if let Ok(mut state) = worker_state.lock() {
+                            *state = AsrState::Failed(error.to_string());
+                        }
+                    }
+                }
+            });
+        if let Err(error) = spawn_result {
+            let message = format!("could not start ASR preparation worker: {error}");
+            if let Ok(mut state) = self.asr_state.lock() {
+                *state = AsrState::Failed(message.clone());
+            }
+            return Err(PluginError::other(message));
+        }
+        Ok(())
     }
 
     fn play_audio(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
@@ -489,6 +754,40 @@ fn preparation_result(state: &EngineState) -> Value {
     })
 }
 
+fn asr_preparation_summary(state: &AsrState) -> String {
+    match state {
+        AsrState::Idle => "ASR preparation has not started".to_owned(),
+        AsrState::Downloading { progress } => format!(
+            "downloading ASR model ({progress:.0}%)",
+            progress = progress * 100.0
+        ),
+        AsrState::Loading => "loading ASR model".to_owned(),
+        AsrState::Ready(_) => "ASR model is ready".to_owned(),
+        AsrState::Failed(error) => format!("ASR preparation failed: {error}"),
+    }
+}
+
+fn asr_preparation_result(state: &AsrState) -> Value {
+    json!({
+        "status": match state {
+            AsrState::Idle => "idle",
+            AsrState::Downloading { .. } => "downloading",
+            AsrState::Loading => "loading",
+            AsrState::Ready(_) => "ready",
+            AsrState::Failed(_) => "failed",
+        },
+        "progress": match state {
+            AsrState::Downloading { progress } => Some(*progress),
+            AsrState::Ready(_) => Some(1.0),
+            _ => None,
+        },
+        "error": match state {
+            AsrState::Failed(error) => Some(error.clone()),
+            _ => None,
+        },
+    })
+}
+
 fn render_templates(value: &mut Value, event: &Value) {
     match value {
         Value::String(text) if text.contains("{{") => *text = render_string(text, event),
@@ -577,6 +876,14 @@ fn optional_string(config: &Map<String, Value>, key: &str) -> Option<String> {
 fn optional_u64(config: &Map<String, Value>, key: &str) -> Option<u64> {
     config.get(key).and_then(|value| match value {
         Value::Number(value) => value.as_u64(),
+        Value::String(value) => value.parse().ok(),
+        _ => None,
+    })
+}
+
+fn optional_f64(config: &Map<String, Value>, key: &str) -> Option<f64> {
+    config.get(key).and_then(|value| match value {
+        Value::Number(value) => value.as_f64(),
         Value::String(value) => value.parse().ok(),
         _ => None,
     })
@@ -711,7 +1018,7 @@ mod tests {
             manifest.runtime,
             tiktools_plugin_api::manifest::PluginRuntimeKind::Process
         );
-        assert_eq!(manifest.cli_commands.len(), 3);
+        assert_eq!(manifest.cli_commands.len(), 9);
         assert_eq!(
             manifest.capability_provider("audio.play"),
             Some("tts.audio-play")

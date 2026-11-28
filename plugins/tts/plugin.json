@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "id": "tts",
   "name": "Local TTS",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "tiktools",
   "license": "MIT",
   "engines": {
@@ -14,7 +14,7 @@
   ],
   "repository": "https://github.com/nglmercer/plugins-example-tiktools",
   "description": "Local text-to-speech embedded directly in a TikTools process plugin.",
-  "longDescription": "Runs local speech synthesis inside the plugin process. Installing TikTools and this package is enough: no separate TTS application, server project, HTTP server, WebSocket server, admin account, token flow, or server-side playback queue. It provides local audio playback itself, and the first prepare action downloads the verified provider models into the plugin data directory; speak actions synthesize WAV files and ask TikTools to play them.\n\nUse the CLI for a fully scripted setup: install the package, run `prepare`, then run `speak`.\n\nThe default `supertonic` provider uses preset voices. The optional `reverb-tts` provider clones a voice from a short reference WAV plus its exact transcript; its weights are CC BY-NC 4.0 (non-commercial) and the codec follows the Higgs Audio 2 Community License. Text normalization and segmentation use the `textintel` library.",
+  "longDescription": "Runs local speech synthesis inside the plugin process. Installing TikTools and this package is enough: no separate TTS application, server project, HTTP server, WebSocket server, admin account, token flow, or server-side playback queue. It provides local audio playback itself, and the first prepare action downloads the verified provider models into the plugin data directory; speak actions synthesize WAV files and ask TikTools to play them.\n\nUse the CLI for a fully scripted setup: install the package, run `prepare`, then run `speak`.\n\nThe default `supertonic` provider uses preset voices. The optional `reverb-tts` provider clones a voice from a short reference WAV plus its exact transcript; its weights are CC BY-NC 4.0 (non-commercial) and the codec follows the Higgs Audio 2 Community License. Text normalization and segmentation use the `textintel` library.\n\nReference tooling can download a direct audio URL, decode common media formats to a 24 kHz mono WAV, and transcribe up to 30 seconds locally with Fluid Speech Pro so agents can create Reverb-TTS referenceAudio/referenceTranscript parameters entirely through CLI actions.",
   "icon": "voice",
   "tags": [
     "tts",
@@ -58,6 +58,36 @@
       "id": "speak",
       "actionType": "tts.speak",
       "description": "Synthesize text locally and ask TikTools to play it"
+    },
+    {
+      "id": "audio-download",
+      "actionType": "tts.audio-download",
+      "description": "Download a direct audio file URL into the plugin data directory"
+    },
+    {
+      "id": "audio-convert",
+      "actionType": "tts.audio-convert",
+      "description": "Convert a local or downloaded audio file to a 24 kHz mono reference WAV"
+    },
+    {
+      "id": "asr-prepare",
+      "actionType": "tts.asr-prepare",
+      "description": "Download and load the local ASR model"
+    },
+    {
+      "id": "asr-status",
+      "actionType": "tts.asr-status",
+      "description": "Show whether the local ASR model is loaded"
+    },
+    {
+      "id": "asr-transcribe",
+      "actionType": "tts.asr-transcribe",
+      "description": "Transcribe a WAV file locally"
+    },
+    {
+      "id": "reference-prepare",
+      "actionType": "tts.reference-prepare",
+      "description": "Download/convert audio and transcribe it as a Reverb-TTS voice reference"
     }
   ],
   "actionTypes": [
@@ -387,6 +417,232 @@
               "value": "drop"
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "tts.audio-download",
+      "version": 1,
+      "timeoutMs": 180000,
+      "title": {
+        "default": "Download audio"
+      },
+      "description": {
+        "default": "Download a direct HTTP(S) audio file into the plugin data directory."
+      },
+      "tag": "audio",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": [
+        {
+          "key": "url",
+          "label": {
+            "default": "Direct audio URL"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "HTTP(S) direct media URL to an audio file."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tts.audio-convert",
+      "version": 1,
+      "timeoutMs": 180000,
+      "title": {
+        "default": "Convert audio to reference WAV"
+      },
+      "description": {
+        "default": "Decode a local or direct-url audio file, trim it, mix it to mono, and write a 24 kHz PCM WAV suitable for Reverb-TTS."
+      },
+      "tag": "audio",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": [
+        {
+          "key": "url",
+          "label": {
+            "default": "Direct audio URL"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "HTTP(S) direct media URL. Use either url or path."
+          }
+        },
+        {
+          "key": "path",
+          "label": {
+            "default": "Local audio path"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Use either path or url."
+          }
+        },
+        {
+          "key": "startSeconds",
+          "label": {
+            "default": "Start seconds"
+          },
+          "kind": "number",
+          "value": "0",
+          "hint": {
+            "default": "Optional trim start in seconds."
+          }
+        },
+        {
+          "key": "durationSeconds",
+          "label": {
+            "default": "Duration seconds"
+          },
+          "kind": "number",
+          "value": "",
+          "hint": {
+            "default": "Optional trim duration; references must end at 2-30 seconds."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tts.asr-prepare",
+      "version": 1,
+      "timeoutMs": 180000,
+      "title": {
+        "default": "Prepare local ASR"
+      },
+      "description": {
+        "default": "Download the verified Fluid Speech Pro model and load it in the plugin process."
+      },
+      "tag": "asr",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": []
+    },
+    {
+      "id": "tts.asr-status",
+      "version": 1,
+      "timeoutMs": 10000,
+      "title": {
+        "default": "Check local ASR status"
+      },
+      "tag": "asr",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": []
+    },
+    {
+      "id": "tts.asr-transcribe",
+      "version": 1,
+      "timeoutMs": 180000,
+      "title": {
+        "default": "Transcribe WAV locally"
+      },
+      "description": {
+        "default": "Transcribe a mono or stereo WAV of up to 30 seconds with Fluid Speech Pro."
+      },
+      "tag": "asr",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": [
+        {
+          "key": "path",
+          "label": {
+            "default": "WAV path"
+          },
+          "kind": "text",
+          "value": ""
+        },
+        {
+          "key": "language",
+          "label": {
+            "default": "Language hint"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Optional base language such as es or en; auto when empty."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tts.reference-prepare",
+      "version": 1,
+      "timeoutMs": 180000,
+      "title": {
+        "default": "Prepare voice reference"
+      },
+      "description": {
+        "default": "Download or decode audio, convert it to a 2-30 second reference WAV, transcribe it locally, and return ready-to-use reverb-tts speak parameters."
+      },
+      "tag": "asr",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": [
+        {
+          "key": "url",
+          "label": {
+            "default": "Direct audio URL"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "HTTP(S) direct media URL. Use either url or path."
+          }
+        },
+        {
+          "key": "path",
+          "label": {
+            "default": "Local audio path"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Use either path or url."
+          }
+        },
+        {
+          "key": "startSeconds",
+          "label": {
+            "default": "Start seconds"
+          },
+          "kind": "number",
+          "value": "0",
+          "hint": {
+            "default": "Optional trim start in seconds."
+          }
+        },
+        {
+          "key": "durationSeconds",
+          "label": {
+            "default": "Duration seconds"
+          },
+          "kind": "number",
+          "value": "",
+          "hint": {
+            "default": "Optional trim duration; references must end at 2-30 seconds."
+          }
+        },
+        {
+          "key": "language",
+          "label": {
+            "default": "Language hint"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Optional ASR language hint such as es or en."
+          }
         }
       ]
     }

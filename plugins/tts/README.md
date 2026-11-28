@@ -21,7 +21,8 @@ provider; if another provider is installed, TikTools may route playback to it.
 
 ## CLI flow
 
-After installing the `.plugin` package in TikTools:
+After installing the `.plugin` package in TikTools, with the normal app host
+running (or `tiktools host --ipc` in a separate terminal for headless use):
 
 ```bash
 tiktools plugin enable tts
@@ -87,6 +88,32 @@ download is much larger than Supertonic's; weights are CC BY-NC 4.0
 (non-commercial) and the codec follows the Higgs Audio 2 Community License.
 Only one provider is active in a plugin process at a time; restart the plugin
 process to switch providers.
+
+## Reference audio and ASR CLI
+
+The plugin can prepare a cloning reference without manual audio tooling. It
+accepts either a local `path` or a direct HTTP(S) media `url`, decodes common
+audio containers/codecs with Symphonia, trims the selection, mixes it to mono,
+and writes a 24 kHz PCM WAV. Fluid Speech Pro then transcribes up to 30 seconds
+locally (model download is about 800 MB, CC BY 4.0):
+
+```bash
+# One-time ASR model preparation; repeat status until ready.
+tiktools plugin tts asr-prepare --live
+tiktools plugin tts asr-status --live
+
+# Download/convert/transcribe in one command.
+tiktools plugin tts reference-prepare --live --params '{"url":"https://example.com/voice.mp3","startSeconds":10,"durationSeconds":6,"language":"es"}'
+
+# Or use local media that is already on disk.
+tiktools plugin tts reference-prepare --live --params '{"path":"/tmp/voice.mp3","durationSeconds":6,"language":"en"}'
+```
+
+`reference-prepare` returns `referenceAudio`, `referenceTranscript` and a
+ready-to-copy `speakConfig`. The modular actions are also available:
+`audio-download`, `audio-convert`, `asr-transcribe`. URLs must point directly
+to media bytes; webpage URLs that require a separate extractor are outside the
+plugin's scope. Reverb reference input remains WAV-only after conversion.
 
 ## Scope
 
