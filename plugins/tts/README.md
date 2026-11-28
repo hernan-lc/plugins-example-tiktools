@@ -1,11 +1,13 @@
-# SonicBoom Direct TTS
+# Local TTS
 
-A clean, CLI-first SonicBoom integration for TikTools.
+A clean, CLI-first local text-to-speech plugin for TikTools.
 
-This package embeds the SonicBoom library directly in a TikTools process plugin.
-It does **not** use the older server integration path:
+This package implements the local Supertonic speech pipeline directly inside a
+TikTools process plugin. It is self-contained: installing TikTools and this
+`.plugin` package is enough, with no separate TTS application, server project,
+or service to install. It does **not** use the older server integration path:
 
-- no SonicBoom HTTP server;
+- no HTTP server;
 - no WebSocket transport;
 - no admin account, bearer token, or `serverUrl` setting;
 - no server-side playback queue;
@@ -22,18 +24,18 @@ provider; if another provider is installed, TikTools may route playback to it.
 After installing the `.plugin` package in TikTools:
 
 ```bash
-tiktools plugin enable sonicboom.direct
-tiktools plugin start sonicboom.direct
-tiktools plugin sonicboom.direct prepare --live
-tiktools plugin sonicboom.direct status --live
-tiktools plugin sonicboom.direct speak --live --params '{"text":"hola","voice":"F1","language":"es"}'
+tiktools plugin enable tts
+tiktools plugin start tts
+tiktools plugin tts prepare --live
+tiktools plugin tts status --live
+tiktools plugin tts speak --live --params '{"text":"hola","voice":"F1","language":"es"}'
 ```
 
 Without `--live`, the CLI only prints the dry-run action it would execute.
 The equivalent generic action form is:
 
 ```bash
-tiktools plugin action sonicboom.direct.speak --live \
+tiktools plugin action tts.speak --live \
   --config '{"text":"hola","voice":"F1","language":"es","volume":"1","overlap":"allow"}'
 ```
 
@@ -48,30 +50,31 @@ plugin-local model directory.
 The manifest includes one template, **Chat command to local speech**. Its default
 trigger is a TikTok chat message starting with `!voice`; the plugin removes the
 prefix and speaks the remaining message locally. No custom backend observer or
-SonicBoom server policy is involved.
+server policy is involved.
 
 ## Build
 
 Linux development builds need a C++ toolchain, CMake, `pkg-config`,
-`libssl-dev` and `libasound2-dev`: the pinned SonicBoom revision uses native TLS
-for model downloads and local playback uses ALSA through Rodio. From this
-repository root:
+`libssl-dev` and `libasound2-dev` for the native TLS/audio dependency graph.
+From this repository root:
 
 ```bash
-cargo build --release --locked --manifest-path plugins/sonicboom-direct/Cargo.toml
+cargo build --release --locked --manifest-path plugins/tts/Cargo.toml
 ```
 
 From a TikTools checkout, package it with the normal plugin tooling:
 
 ```bash
-bun scripts/task.ts plugins --plugin sonicboom-direct
+bun scripts/task.ts plugins --plugin tts
 ```
 
 The archive contains only the manifest and executable. Model weights are not
-bundled; they are downloaded and hash-verified at runtime by SonicBoom.
+bundled; they are downloaded and hash-verified at runtime by the embedded engine.
 
 ## Scope
 
-This first version embeds the Supertonic engine only. Voice-cloning providers,
-remote/shared servers and the advanced HTTP integration intentionally remain
-outside this package.
+This first version embeds the Supertonic engine only and keeps text preparation
+lightweight: punctuation, symbols and language tags are handled in the plugin,
+but it does not reproduce the advanced server project's number/date expansion
+rules. Voice-cloning providers, remote/shared servers and the advanced HTTP
+integration intentionally remain outside this package.

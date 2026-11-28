@@ -1,68 +1,68 @@
 {
   "schemaVersion": 3,
-  "id": "sonicboom.direct",
-  "name": "SonicBoom Direct TTS",
+  "id": "tts",
+  "name": "Local TTS",
   "version": "0.1.0",
   "publisher": "tiktools",
   "license": "MIT",
   "engines": { "tiktools": ">=0.3.3, <5.0.0" },
   "categories": ["audio", "ai"],
   "repository": "https://github.com/nglmercer/plugins-example-tiktools",
-  "description": "Local SonicBoom text-to-speech embedded directly in a TikTools process plugin.",
-  "longDescription": "Runs SonicBoom locally inside the plugin process. It does not start an HTTP server, WebSocket server, admin account, token flow, or server-side playback queue. It provides local audio playback itself, and the first prepare action downloads the verified Supertonic model into the plugin data directory; speak actions synthesize WAV files and ask TikTools to play them.\n\nUse the CLI for a fully scripted setup: install the package, run `prepare`, then run `speak`.",
+  "description": "Local text-to-speech embedded directly in a TikTools process plugin.",
+  "longDescription": "Runs local speech synthesis inside the plugin process. Installing TikTools and this package is enough: no separate TTS application, server project, HTTP server, WebSocket server, admin account, token flow, or server-side playback queue. It provides local audio playback itself, and the first prepare action downloads the verified Supertonic model into the plugin data directory; speak actions synthesize WAV files and ask TikTools to play them.\n\nUse the CLI for a fully scripted setup: install the package, run `prepare`, then run `speak`.",
   "icon": "voice",
   "tags": ["tts", "audio", "local", "cli"],
   "runtime": "process",
   "trust": "trusted",
-  "entry": "tiktools-sonicboom-direct-plugin",
+  "entry": "tiktools-tts-plugin",
   "protocolVersion": 1,
   "targets": ["win32", "linux"],
   "capabilities": ["tts", "audio.play"],
   "permissions": ["audio.output"],
-  "capabilityProviders": [{ "capability": "audio.play", "actionType": "sonicboom.direct.audio-play" }],
+  "capabilityProviders": [{ "capability": "audio.play", "actionType": "tts.audio-play" }],
   "cliCommands": [
     {
       "id": "prepare",
-      "actionType": "sonicboom.direct.prepare",
-      "description": "Download and load the local SonicBoom TTS model"
+      "actionType": "tts.prepare",
+      "description": "Download and load the local TTS model"
     },
     {
       "id": "status",
-      "actionType": "sonicboom.direct.status",
-      "description": "Show whether the local SonicBoom model is loaded"
+      "actionType": "tts.status",
+      "description": "Show whether the local TTS model is loaded"
     },
     {
       "id": "speak",
-      "actionType": "sonicboom.direct.speak",
+      "actionType": "tts.speak",
       "description": "Synthesize text locally and ask TikTools to play it"
     }
   ],
   "actionTypes": [
     {
-      "id": "sonicboom.direct.prepare",
+      "id": "tts.prepare",
       "version": 1,
       "timeoutMs": 180000,
-      "title": { "default": "Prepare local SonicBoom TTS" },
+      "title": { "default": "Prepare local TTS" },
       "description": { "default": "Download the verified Supertonic model on first use and load it in the plugin process." },
       "tag": "tts",
       "requiredCapabilities": ["tts"],
       "fields": []
     },
     {
-      "id": "sonicboom.direct.status",
+      "id": "tts.status",
       "version": 1,
       "timeoutMs": 10000,
-      "title": { "default": "Check SonicBoom direct TTS status" },
+      "title": { "default": "Check local TTS status" },
       "tag": "tts",
       "requiredCapabilities": ["tts"],
       "fields": []
     },
     {
-      "id": "sonicboom.direct.speak",
+      "id": "tts.speak",
       "version": 1,
       "timeoutMs": 180000,
       "title": { "default": "Speak text locally" },
-      "description": { "default": "Synthesize text with the embedded SonicBoom engine and play the generated WAV through TikTools." },
+      "description": { "default": "Synthesize text with the embedded local engine and play the generated WAV through TikTools." },
       "tag": "tts",
       "requiredCapabilities": ["tts", "audio.play"],
       "fields": [
@@ -139,7 +139,7 @@
       ]
     },
     {
-      "id": "sonicboom.direct.audio-play",
+      "id": "tts.audio-play",
       "version": 1,
       "timeoutMs": 180000,
       "title": { "default": "Play audio locally" },
@@ -158,7 +158,7 @@
       "templateVersion": 1,
       "id": "chat-command-tts",
       "title": { "default": "Chat command to local speech" },
-      "description": { "default": "Speak TikTok chat messages that start with a command prefix using the embedded local SonicBoom engine." },
+      "description": { "default": "Speak TikTok chat messages that start with a command prefix using the embedded local speech engine." },
       "icon": "voice",
       "params": {
         "type": "object",
@@ -184,7 +184,7 @@
       "actions": [
         {
           "name": "Speak command locally",
-          "typeId": "sonicboom.direct.speak",
+          "typeId": "tts.speak",
           "config": {
             "text": "{{ event.data.comment }}",
             "stripPrefix": "{{ params.command }}",

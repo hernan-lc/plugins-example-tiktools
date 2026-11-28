@@ -4,9 +4,9 @@
     windows_subsystem = "windows"
 )]
 
-//! Direct SonicBoom text-to-speech integration.
+//! Direct local text-to-speech integration.
 //!
-//! This plugin embeds the SonicBoom library in its own isolated process. It
+//! This plugin embeds the speech engine library in its own isolated process. It
 //! deliberately has no HTTP server, WebSocket transport, token flow, admin
 //! account, or server-side playback queue: synthesis produces a WAV inside
 //! the plugin data directory and playback is delegated to TikTools through
@@ -20,8 +20,10 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
+mod engine;
+
+use engine::{SynthesisRequest, TtsEngine};
 use serde_json::{json, Map, Value};
-use sonicboom::engine::{EngineConfig, SonicBoomEngine, SynthesisRequest};
 use tiktools_audio_rodio::{AudioEngine, Overlap};
 use tiktools_plugin_sdk::prelude::*;
 
@@ -37,20 +39,20 @@ enum EngineState {
         progress: f32,
     },
     Loading,
-    Ready(Arc<SonicBoomEngine>),
+    Ready(Arc<TtsEngine>),
     Failed(String),
 }
 
 #[derive(Default)]
-struct SonicBoomDirectPlugin {
+struct LocalTtsPlugin {
     state: Arc<Mutex<EngineState>>,
     audio: AudioEngine,
     data_dir: Option<PathBuf>,
 }
 
-impl Plugin for SonicBoomDirectPlugin {
+impl Plugin for LocalTtsPlugin {
     fn initialize(&mut self, _context: &PluginContext) -> PluginResult<()> {
-        let data_dir = tiktools_plugin_sdk::process::data_dir()?.join("sonicboom.direct");
+        let data_dir = tiktools_plugin_sdk::process::data_dir()?.join("tts");
         fs::create_dir_all(data_dir.join("models")).map_err(|error| {
             PluginError::other(format!("could not create model directory: {error}"))
         })?;
@@ -67,29 +69,27 @@ impl Plugin for SonicBoomDirectPlugin {
 
     fn action(&mut self, _context: &PluginContext, call: ActionCall) -> PluginResult<ActionResult> {
         match call.action_type() {
-            Some("sonicboom.direct.prepare") => self.prepare(),
-            Some("sonicboom.direct.status") => self.status(),
-            Some("sonicboom.direct.speak") => self.speak(&call),
-            Some("sonicboom.direct.audio-play") => self.play_audio(call.config()),
+            Some("tts.prepare") => self.prepare(),
+            Some("tts.status") => self.status(),
+            Some("tts.speak") => self.speak(&call),
+            Some("tts.audio-play") => self.play_audio(call.config()),
             Some(action) => Err(PluginError::unsupported(action)),
             None => Err(PluginError::invalid_request("action has no typeId")),
         }
     }
 }
 
-impl SonicBoomDirectPlugin {
+impl LocalTtsPlugin {
     fn prepare(&mut self) -> PluginResult<ActionResult> {
         self.start_preparation()?;
         match self.engine_state()? {
             EngineState::Ready(engine) => {
                 let voices = engine.voices().map(str::to_owned).collect::<Vec<_>>();
-                Ok(
-                    ActionResult::summary("SonicBoom direct TTS is ready").result(json!({
-                        "ready": true,
-                        "provider": engine.provider_id(),
-                        "voices": voices,
-                    })),
-                )
+                Ok(ActionResult::summary("Local TTS is ready").result(json!({
+                    "ready": true,
+                    "provider": engine.provider_id(),
+                    "voices": voices,
+                })))
             }
             EngineState::Failed(error) => Err(PluginError::other(format!(
                 "model preparation failed: {error}"
@@ -114,7 +114,7 @@ impl SonicBoomDirectPlugin {
         let state = self.engine_state()?;
         let ready = matches!(state, EngineState::Ready(_));
         Ok(ActionResult::summary(if ready {
-            "SonicBoom direct TTS is ready".to_owned()
+            "Local TTS is ready".to_owned()
         } else {
             preparation_summary(&state)
         })
@@ -183,7 +183,7 @@ impl SonicBoomDirectPlugin {
                 }
                 state => {
                     return Err(PluginError::other(format!(
-                        "SonicBoom model is not ready: {}. Run prepare and wait for status to become ready.",
+                        "speech model is not ready: {}. Run prepare and wait for status to become ready.",
                         preparation_summary(&state)
                     )))
                 }
@@ -221,9 +221,12 @@ impl SonicBoomDirectPlugin {
                 PluginError::invalid_request(format!("invalid audio file reference: {error}"))
             })?
         };
-        let volume = optional_f32(config, "volume")
-            .unwrap_or(1.0)
-            .clamp(0.0, 1.0);
+        let volume = optional_f32(config, "volume").unwrap_or(1.0);
+        if !volume.is_finite() || !(0.0..=1.0).contains(&volume) {
+            return Err(PluginError::invalid_request(
+                "volume must be between 0 and 1",
+            ));
+        }
         let overlap = match optional_string(config, "overlap").as_deref() {
             Some("restart") => Overlap::Restart,
             Some("drop") => Overlap::Drop,
@@ -275,21 +278,11 @@ impl SonicBoomDirectPlugin {
         let worker_state = Arc::clone(&self.state);
         *state = EngineState::Downloading { progress: 0.0 };
         drop(state);
-        thread::spawn(move || {
-            let runtime = match tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-            {
-                Ok(runtime) => runtime,
-                Err(error) => {
-                    set_preparation_failed(&worker_state, error.to_string());
-                    return;
-                }
-            };
-            let progress_state = Arc::clone(&worker_state);
-            let result = runtime.block_on(SonicBoomEngine::prepare(
-                EngineConfig::new(model_dir),
-                move |progress| {
+        let spawn_result = thread::Builder::new()
+            .name("tts-model-preparation".to_owned())
+            .spawn(move || {
+                let progress_state = Arc::clone(&worker_state);
+                let result = TtsEngine::prepare(&model_dir, move |progress| {
                     if let Ok(mut state) = progress_state.lock() {
                         *state = if progress >= 1.0 {
                             EngineState::Loading
@@ -297,17 +290,22 @@ impl SonicBoomDirectPlugin {
                             EngineState::Downloading { progress }
                         };
                     }
-                },
-            ));
-            match result {
-                Ok(engine) => {
-                    if let Ok(mut state) = worker_state.lock() {
-                        *state = EngineState::Ready(engine);
+                })
+                .map(Arc::new);
+                match result {
+                    Ok(engine) => {
+                        if let Ok(mut state) = worker_state.lock() {
+                            *state = EngineState::Ready(engine);
+                        }
                     }
+                    Err(error) => set_preparation_failed(&worker_state, error.to_string()),
                 }
-                Err(error) => set_preparation_failed(&worker_state, error.to_string()),
-            }
-        });
+            });
+        if let Err(error) = spawn_result {
+            let message = format!("could not start model preparation worker: {error}");
+            set_preparation_failed(self.state.as_ref(), message.clone());
+            return Err(PluginError::other(message));
+        }
         Ok(())
     }
 
@@ -487,7 +485,16 @@ fn prune_generated(generated_dir: &Path) {
     for entry in entries.flatten() {
         let path = entry.path();
         if path.extension().and_then(|value| value.to_str()) == Some("tmp") {
-            let _ = fs::remove_file(&path);
+            let stale = entry
+                .metadata()
+                .and_then(|metadata| metadata.modified())
+                .map(|modified| {
+                    now.duration_since(modified).unwrap_or_default() > GENERATED_MAX_AGE
+                })
+                .unwrap_or(false);
+            if stale {
+                let _ = fs::remove_file(&path);
+            }
             continue;
         }
         if path.extension().and_then(|value| value.to_str()) != Some("wav") {
@@ -535,10 +542,7 @@ mod tests {
 
     #[test]
     fn write_wav_finalizes_through_a_temporary_file() {
-        let root = std::env::temp_dir().join(format!(
-            "sonicboom-direct-test-{}",
-            uuid::Uuid::new_v4().simple()
-        ));
+        let root = std::env::temp_dir().join(format!("tts-test-{}", uuid::Uuid::new_v4().simple()));
         fs::create_dir_all(&root).unwrap();
         let path = write_wav(&root, b"RIFFtest").unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"RIFFtest");
@@ -573,7 +577,7 @@ mod tests {
         let manifest = tiktools_plugin_api::manifest::PluginManifest::from_json_str(&source)
             .unwrap_or_else(|error| panic!("manifest should parse: {error}"));
 
-        assert_eq!(manifest.id, "sonicboom.direct");
+        assert_eq!(manifest.id, "tts");
         assert_eq!(manifest.schema_version, 3);
         assert_eq!(
             manifest.runtime,
@@ -582,7 +586,7 @@ mod tests {
         assert_eq!(manifest.cli_commands.len(), 3);
         assert_eq!(
             manifest.capability_provider("audio.play"),
-            Some("sonicboom.direct.audio-play")
+            Some("tts.audio-play")
         );
         assert_eq!(manifest.templates.len(), 1);
         assert!(manifest.http.is_none());
@@ -599,4 +603,4 @@ mod tests {
     }
 }
 
-tiktools_process_plugin!(SonicBoomDirectPlugin);
+tiktools_process_plugin!(LocalTtsPlugin);
