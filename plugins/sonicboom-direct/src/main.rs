@@ -21,6 +21,7 @@ use std::{
 
 use serde_json::{json, Map, Value};
 use sonicboom::engine::{EngineConfig, SonicBoomEngine, SynthesisRequest};
+use tiktools_audio_rodio::{AudioEngine, Overlap};
 use tiktools_plugin_sdk::prelude::*;
 
 const DEFAULT_INFERENCE_STEPS: usize = 5;
@@ -30,6 +31,7 @@ const GENERATED_MAX_BYTES: u64 = 64 * 1024 * 1024;
 #[derive(Default)]
 struct SonicBoomDirectPlugin {
     engine: Option<Arc<SonicBoomEngine>>,
+    audio: AudioEngine,
     data_dir: Option<PathBuf>,
 }
 
@@ -51,6 +53,7 @@ impl Plugin for SonicBoomDirectPlugin {
             Some("sonicboom.direct.prepare") => self.prepare(),
             Some("sonicboom.direct.status") => self.status(),
             Some("sonicboom.direct.speak") => self.speak(call.config()),
+            Some("sonicboom.direct.audio-play") => self.play_audio(call.config()),
             Some(action) => Err(PluginError::unsupported(action)),
             None => Err(PluginError::invalid_request("action has no typeId")),
         }
@@ -159,6 +162,47 @@ impl SonicBoomDirectPlugin {
             )))
     }
 
+    fn play_audio(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        let file_ref = file_reference(config)
+            .ok_or_else(|| PluginError::invalid_request("audio action has no file reference"))?;
+        let file_ref = if let Some(path) = file_ref.as_str() {
+            MediaFileRef::from_path(path)
+        } else {
+            serde_json::from_value(file_ref).map_err(|error| {
+                PluginError::invalid_request(format!("invalid audio file reference: {error}"))
+            })?
+        };
+        let volume = optional_f32(config, "volume")
+            .unwrap_or(1.0)
+            .clamp(0.0, 1.0);
+        let overlap = match optional_string(config, "overlap").as_deref() {
+            Some("restart") => Overlap::Restart,
+            Some("drop") => Overlap::Drop,
+            _ => Overlap::Allow,
+        };
+        let outcome = self
+            .audio
+            .play_file_to_completion(Path::new(&file_ref.path), volume, overlap)
+            .map_err(|error| PluginError::other(error.to_string()))?;
+        let summary = if outcome.played {
+            format!("played {}", file_ref.name)
+        } else {
+            format!(
+                "skipped {}{}",
+                file_ref.name,
+                outcome
+                    .reason
+                    .map(|reason| format!(" ({reason})"))
+                    .unwrap_or_default()
+            )
+        };
+        Ok(ActionResult::summary(summary).result(json!({
+            "played": outcome.played,
+            "reason": outcome.reason,
+            "activePlayers": outcome.active_players,
+        })))
+    }
+
     fn ensure_engine(&mut self) -> PluginResult<Arc<SonicBoomEngine>> {
         if let Some(engine) = &self.engine {
             return Ok(Arc::clone(engine));
@@ -193,6 +237,13 @@ fn strip_prefix(text: &str, prefix: Option<&str>) -> String {
         .map(str::trim_start)
         .unwrap_or(text)
         .to_owned()
+}
+
+fn file_reference(config: &Map<String, Value>) -> Option<Value> {
+    ["fileRef", "filePath", "file", "path"]
+        .into_iter()
+        .find_map(|key| config.get(key))
+        .and_then(|value| (value.is_string() || value.is_object()).then(|| value.clone()))
 }
 
 fn required_string(config: &Map<String, Value>, key: &str) -> PluginResult<String> {
@@ -330,6 +381,10 @@ mod tests {
             tiktools_plugin_api::manifest::PluginRuntimeKind::Process
         );
         assert_eq!(manifest.cli_commands.len(), 3);
+        assert_eq!(
+            manifest.capability_provider("audio.play"),
+            Some("sonicboom.direct.audio-play")
+        );
         assert_eq!(manifest.templates.len(), 1);
         assert!(manifest.http.is_none());
         assert!(!manifest

@@ -2768,6 +2768,7 @@ version = "0.1.0"
 dependencies = [
  "SonicBoom",
  "serde_json",
+ "tiktools-audio-rodio",
  "tiktools-plugin-api",
  "tiktools-plugin-sdk",
  "tokio",

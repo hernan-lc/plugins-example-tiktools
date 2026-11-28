@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 serde_json.workspace = true
 tiktools-plugin-sdk.workspace = true
+tiktools-audio-rodio = { path = "../../crates/tiktools-audio-rodio" }
 tokio.workspace = true
 uuid = { version = "1", features = ["v4"] }
 

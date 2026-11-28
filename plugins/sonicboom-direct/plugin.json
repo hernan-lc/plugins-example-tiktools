@@ -9,7 +9,7 @@
   "categories": ["audio", "ai"],
   "repository": "https://github.com/nglmercer/plugins-example-tiktools",
   "description": "Local SonicBoom text-to-speech embedded directly in a TikTools process plugin.",
-  "longDescription": "Runs SonicBoom locally inside the plugin process. It does not start an HTTP server, WebSocket server, admin account, token flow, or server-side playback queue. The first prepare action downloads the verified Supertonic model into the plugin data directory; speak actions synthesize WAV files and ask TikTools to play them.\n\nUse the CLI for a fully scripted setup: install the package, run `prepare`, then run `speak`.",
+  "longDescription": "Runs SonicBoom locally inside the plugin process. It does not start an HTTP server, WebSocket server, admin account, token flow, or server-side playback queue. It provides local audio playback itself, and the first prepare action downloads the verified Supertonic model into the plugin data directory; speak actions synthesize WAV files and ask TikTools to play them.\n\nUse the CLI for a fully scripted setup: install the package, run `prepare`, then run `speak`.",
   "icon": "voice",
   "tags": ["tts", "audio", "local", "cli"],
   "runtime": "process",
@@ -19,6 +19,7 @@
   "targets": ["win32", "linux"],
   "capabilities": ["tts", "audio.play"],
   "permissions": ["audio.output"],
+  "capabilityProviders": [{ "capability": "audio.play", "actionType": "sonicboom.direct.audio-play" }],
   "cliCommands": [
     {
       "id": "prepare",
@@ -135,6 +136,20 @@
           "step": 1,
           "uiHints": { "advanced": true }
         }
+      ]
+    },
+    {
+      "id": "sonicboom.direct.audio-play",
+      "version": 1,
+      "timeoutMs": 180000,
+      "title": { "default": "Play audio locally" },
+      "description": { "default": "Play a local audio file through the plugin output device. Used as the fallback audio.play provider so this package is self-contained." },
+      "tag": "audio",
+      "requiredCapabilities": ["audio.play"],
+      "fields": [
+        { "key": "fileRef", "label": { "default": "Audio file" }, "kind": "media", "value": "" },
+        { "key": "volume", "label": { "default": "Volume" }, "kind": "range", "value": "1", "min": 0, "max": 1, "step": 0.05 },
+        { "key": "overlap", "label": { "default": "If already playing" }, "kind": "select", "value": "allow", "options": [{ "value": "allow" }, { "value": "restart" }, { "value": "drop" }] }
       ]
     }
   ],
