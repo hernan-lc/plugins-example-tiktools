@@ -114,11 +114,7 @@ impl Plugin for LocalTtsPlugin {
         fs::create_dir_all(data_dir.join("generated")).map_err(|error| {
             PluginError::other(format!("could not create generated directory: {error}"))
         })?;
-        let large_models_cached = large_models_cached(&data_dir.join("models"));
         self.data_dir = Some(data_dir);
-        if large_models_cached {
-            self.start_preparation("supertonic")?;
-        }
         Ok(())
     }
 
@@ -157,7 +153,8 @@ impl LocalTtsPlugin {
         }
     }
 
-    fn status(&mut self, _call: &ActionCall) -> PluginResult<ActionResult> {
+    fn status(&mut self, call: &ActionCall) -> PluginResult<ActionResult> {
+        let requested_provider = provider_name(call.config(), "supertonic")?;
         let data_dir = self.data_dir()?;
         let model_dir = data_dir.join("models");
         let generated_dir = data_dir.join("generated");
@@ -170,19 +167,25 @@ impl LocalTtsPlugin {
             })
             .unwrap_or_default();
         let state = self.engine_state()?;
-        let ready = matches!(state, EngineState::Ready(_));
+        let provider_matches = state_provider(&state) == Some(requested_provider.as_str());
+        let ready = provider_matches && matches!(state, EngineState::Ready(_));
+        let reported_state = if provider_matches {
+            &state
+        } else {
+            &EngineState::Idle
+        };
         Ok(ActionResult::summary(if ready {
             "Local TTS is ready".to_owned()
         } else {
-            preparation_summary(&state)
+            preparation_summary(reported_state)
         })
         .result(json!({
-            "provider": state_provider(&state).unwrap_or("supertonic"),
+            "provider": requested_provider,
             "ready": ready,
             "modelDir": model_dir,
             "generatedDir": generated_dir,
             "generatedFiles": generated_files,
-            "preparation": preparation_result(&state),
+            "preparation": preparation_result(reported_state),
         })))
     }
 
@@ -430,10 +433,6 @@ fn provider_name(config: &Map<String, Value>, default: &str) -> PluginResult<Str
     let provider = optional_string(config, "provider").unwrap_or_else(|| default.to_owned());
     validate_provider(&provider)?;
     Ok(provider)
-}
-
-fn large_models_cached(model_dir: &Path) -> bool {
-    provider_models_cached("supertonic", model_dir)
 }
 
 fn provider_models_cached(provider: &str, model_dir: &Path) -> bool {
