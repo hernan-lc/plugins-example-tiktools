@@ -152,7 +152,7 @@ pub fn decode_and_resample(
         .as_ref()
         .map(|channels| channels.count())
         .unwrap_or(0);
-    'outer: loop {
+    loop {
         let packet = match format.next_packet() {
             Ok(Some(packet)) => packet,
             Ok(None) => break,
@@ -175,15 +175,16 @@ pub fn decode_and_resample(
                 let rate = f64::from(sample_rate);
                 let start_frame = (start_seconds * rate).round_ties_even() as usize;
                 let end_frame = duration_seconds
-                    .map(|duration| ((start_seconds + duration) * rate).round_ties_even() as usize);
+                    .map(|duration| start_frame + (duration * rate).round_ties_even() as usize);
+                let selection_done = end_frame.is_some_and(|end| decoded_frames >= end);
                 for frame in packet_samples.chunks_exact(channels) {
                     let frame_index = decoded_frames;
                     decoded_frames += 1;
-                    if frame_index < start_frame {
+                    if selection_done || frame_index < start_frame {
                         continue;
                     }
                     if end_frame.is_some_and(|end| frame_index >= end) {
-                        break 'outer;
+                        continue;
                     }
                     mono.push(frame.iter().sum::<f32>() / frame.len() as f32);
                 }
