@@ -17,7 +17,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     thread,
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 
 use serde_json::{json, Map, Value};
@@ -107,9 +107,9 @@ impl SonicBoomDirectPlugin {
         let state = self.engine_state()?;
         let ready = matches!(state, EngineState::Ready(_));
         Ok(ActionResult::summary(if ready {
-            "SonicBoom direct TTS is ready"
+            "SonicBoom direct TTS is ready".to_owned()
         } else {
-            "SonicBoom direct TTS is not loaded yet"
+            preparation_summary(&state)
         })
         .result(json!({
             "ready": ready,
@@ -164,13 +164,27 @@ impl SonicBoomDirectPlugin {
             .map_err(|error| PluginError::invalid_request(error.to_string()))?;
 
         self.start_preparation()?;
-        let engine = match self.engine_state()? {
-            EngineState::Ready(engine) => engine,
-            state => {
-                return Err(PluginError::other(format!(
-                    "SonicBoom model is not ready: {}",
-                    preparation_summary(&state)
-                )))
+        let model_dir = self.data_dir()?.join("models");
+        let large_models_cached = model_dir.join("onnx/vector_estimator.onnx").is_file()
+            && model_dir.join("onnx/vocoder.onnx").is_file();
+        let loading_deadline = Instant::now() + Duration::from_secs(150);
+        let engine = loop {
+            match self.engine_state()? {
+                EngineState::Ready(engine) => break engine,
+                EngineState::Loading if Instant::now() < loading_deadline => {
+                    thread::sleep(Duration::from_millis(200));
+                }
+                EngineState::Downloading { .. }
+                    if large_models_cached && Instant::now() < loading_deadline =>
+                {
+                    thread::sleep(Duration::from_millis(200));
+                }
+                state => {
+                    return Err(PluginError::other(format!(
+                        "SonicBoom model is not ready: {}",
+                        preparation_summary(&state)
+                    )))
+                }
             }
         };
         let output = engine
@@ -375,7 +389,11 @@ fn render_string(source: &str, event: &Value) -> String {
         rest = &expression[end + 2..];
     }
     output.push_str(rest);
-    output.truncate(8 * 1024);
+    let mut end = (8 * 1024).min(output.len());
+    while !output.is_char_boundary(end) {
+        end -= 1;
+    }
+    output.truncate(end);
     output
 }
 
@@ -531,6 +549,14 @@ mod tests {
         render_templates(&mut value, &json!({"data":{"comment":"!voice hola"}}));
         assert_eq!(value["text"], "!voice hola");
         assert_eq!(value["voice"], "F1");
+    }
+
+    #[test]
+    fn event_template_truncation_never_splits_unicode() {
+        let mut value = json!({"text":"{{ event.data.comment }}"});
+        render_templates(&mut value, &json!({"data":{"comment":"é".repeat(5000)}}));
+        let text = value["text"].as_str().unwrap();
+        assert!(text.len() <= 8 * 1024);
     }
 
     #[test]
