@@ -337,6 +337,23 @@ impl LocalTtsPlugin {
             .transcribe_wav(&wav, language.as_deref())
             .map_err(|error| PluginError::other(format!("ASR transcription failed: {error}")))?;
         let transcript = transcription.text.trim().to_owned();
+        let reverb_language = language
+            .as_deref()
+            .filter(|value| reverb::LANGUAGES.contains(value))
+            .or(
+                if reverb::LANGUAGES.contains(&transcription.language.as_str()) {
+                    Some(transcription.language.as_str())
+                } else {
+                    None
+                },
+            )
+            .ok_or_else(|| {
+                PluginError::invalid_request(format!(
+                    "ASR language '{}' is not supported by reverb-tts; pass language as one of {}",
+                    transcription.language,
+                    reverb::LANGUAGES.join(", ")
+                ))
+            })?;
         if transcript.is_empty() {
             return Err(PluginError::other(
                 "ASR produced an empty reference transcript",
@@ -356,7 +373,7 @@ impl LocalTtsPlugin {
                     "provider": reverb::PROVIDER_ID,
                     "referenceAudio": path_string,
                     "referenceTranscript": transcript,
-                    "language": transcription.language,
+                    "language": reverb_language,
                 },
             })),
         )
@@ -368,10 +385,15 @@ impl LocalTtsPlugin {
         enforce_reference_duration: bool,
     ) -> PluginResult<(PathBuf, audioio::ConvertedAudio, usize)> {
         let input = self.resolve_audio_input(config)?;
+        let cleanup_download = optional_string(config, "url").is_some();
         let start = optional_f64(config, "startSeconds").unwrap_or(0.0);
         let duration = optional_f64(config, "durationSeconds");
         let converted = audioio::decode_and_resample(&input, start, duration)
-            .map_err(|error| PluginError::other(format!("audio conversion failed: {error}")))?;
+            .map_err(|error| PluginError::other(format!("audio conversion failed: {error}")));
+        if cleanup_download {
+            let _ = fs::remove_file(&input);
+        }
+        let converted = converted?;
         let seconds = converted.samples.len() as f64 / f64::from(converted.sample_rate);
         if enforce_reference_duration && !(2.0..=30.0).contains(&seconds) {
             return Err(PluginError::invalid_request(format!(
@@ -447,8 +469,8 @@ impl LocalTtsPlugin {
         }
         let bytes = fs::read(&path)
             .map_err(|error| PluginError::other(format!("could not read WAV: {error}")))?;
-        if bytes.len() > 16 * 1024 * 1024 {
-            return Err(PluginError::invalid_request("WAV input exceeds 16 MiB"));
+        if bytes.len() > 64 * 1024 * 1024 {
+            return Err(PluginError::invalid_request("WAV input exceeds 64 MiB"));
         }
         let language = asr::validate_language(optional_string(config, "language").as_deref())
             .map_err(|error| PluginError::invalid_request(error.to_string()))?;
