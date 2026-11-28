@@ -14,6 +14,8 @@ reqwest = { workspace = true, features = ["blocking"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2 = "0.10"
+textintel = { git = "https://github.com/nglmercer/textintel", rev = "c43ccd3acad86ad52bdad449e3b16e9c3c8fdaab", default-features = false }
+tokenizers = { version = "0.22", default-features = false, features = ["onig"] }
 tiktools-plugin-sdk.workspace = true
 tiktools-audio-rodio = { path = "../../crates/tiktools-audio-rodio" }
 unicode-normalization = "0.1"

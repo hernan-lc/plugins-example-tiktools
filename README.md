@@ -8,7 +8,7 @@ ships without any of them, and installs them like any other plugin (registry,
 
 | Directory | Plugin id | Runtime | Notes |
 | --- | --- | --- | --- |
-| `plugins/sonicboom` | `sonicboom.server` | process + WebView UI | Advanced SonicBoom server integration: Rust backend (`backend/`), Vue UI (`ui/`), shared TS policy (`shared/`) |
+| `plugins/sonicboom` | `sonicboom.server` | process + WebView UI | SonicBoom TTS: Rust backend (`backend/`), Vue UI (`ui/`), shared TS policy (`shared/`) |
 | `plugins/tts` | `tts` | process | CLI-first local TTS embedded directly in the plugin; no server, HTTP, WebSocket, or auth |
 | `plugins/audio-process` | `audio.play.process` | process | Minimal Rust process plugin |
 | `plugins/event-gateway` | `tiktools.event-gateway` | process | Loopback HTTP/WebSocket gateway; serves the TikTools OBS widgets |

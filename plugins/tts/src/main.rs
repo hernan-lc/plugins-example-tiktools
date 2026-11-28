@@ -21,8 +21,10 @@ use std::{
 };
 
 mod engine;
+mod reverb;
 
 use engine::{SynthesisRequest, TtsEngine};
+use reverb::ReverbEngine;
 use serde_json::{json, Map, Value};
 use tiktools_audio_rodio::{AudioEngine, Overlap};
 use tiktools_plugin_sdk::prelude::*;
@@ -31,16 +33,69 @@ const DEFAULT_INFERENCE_STEPS: usize = 5;
 const GENERATED_MAX_AGE: Duration = Duration::from_secs(60 * 60);
 const GENERATED_MAX_BYTES: u64 = 64 * 1024 * 1024;
 
+enum LoadedEngine {
+    Supertonic(Arc<TtsEngine>),
+    Reverb(Arc<ReverbEngine>),
+}
+
+impl Clone for LoadedEngine {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Supertonic(engine) => Self::Supertonic(Arc::clone(engine)),
+            Self::Reverb(engine) => Self::Reverb(Arc::clone(engine)),
+        }
+    }
+}
+
+impl LoadedEngine {
+    fn provider_id(&self) -> &'static str {
+        match self {
+            Self::Supertonic(engine) => engine.provider_id(),
+            Self::Reverb(_) => reverb::PROVIDER_ID,
+        }
+    }
+
+    fn voices(&self) -> Vec<String> {
+        match self {
+            Self::Supertonic(engine) => engine.voices().map(str::to_owned).collect(),
+            Self::Reverb(_) => vec!["clone".to_owned()],
+        }
+    }
+
+    fn synthesize(&self, request: &SynthesisRequest) -> anyhow::Result<engine::SynthesisResult> {
+        match self {
+            Self::Supertonic(engine) => engine.synthesize(request),
+            Self::Reverb(engine) => engine.synthesize(request),
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 enum EngineState {
     #[default]
     Idle,
     Downloading {
+        provider: String,
         progress: f32,
     },
-    Loading,
-    Ready(Arc<TtsEngine>),
-    Failed(String),
+    Loading {
+        provider: String,
+    },
+    Ready(LoadedEngine),
+    Failed {
+        provider: String,
+        error: String,
+    },
+}
+
+fn state_provider(state: &EngineState) -> Option<&str> {
+    match state {
+        EngineState::Downloading { provider, .. }
+        | EngineState::Loading { provider }
+        | EngineState::Failed { provider, .. } => Some(provider),
+        EngineState::Ready(engine) => Some(engine.provider_id()),
+        EngineState::Idle => None,
+    }
 }
 
 #[derive(Default)]
@@ -62,15 +117,15 @@ impl Plugin for LocalTtsPlugin {
         let large_models_cached = large_models_cached(&data_dir.join("models"));
         self.data_dir = Some(data_dir);
         if large_models_cached {
-            self.start_preparation()?;
+            self.start_preparation("supertonic")?;
         }
         Ok(())
     }
 
     fn action(&mut self, _context: &PluginContext, call: ActionCall) -> PluginResult<ActionResult> {
         match call.action_type() {
-            Some("tts.prepare") => self.prepare(),
-            Some("tts.status") => self.status(),
+            Some("tts.prepare") => self.prepare(&call),
+            Some("tts.status") => self.status(&call),
             Some("tts.speak") => self.speak(&call),
             Some("tts.audio-play") => self.play_audio(call.config()),
             Some(action) => Err(PluginError::unsupported(action)),
@@ -80,18 +135,21 @@ impl Plugin for LocalTtsPlugin {
 }
 
 impl LocalTtsPlugin {
-    fn prepare(&mut self) -> PluginResult<ActionResult> {
-        self.start_preparation()?;
+    fn prepare(&mut self, call: &ActionCall) -> PluginResult<ActionResult> {
+        let provider = provider_name(call.config(), "supertonic")?;
+        self.start_preparation(&provider)?;
         match self.engine_state()? {
-            EngineState::Ready(engine) => {
-                let voices = engine.voices().map(str::to_owned).collect::<Vec<_>>();
+            EngineState::Ready(engine) if engine.provider_id() == provider => {
                 Ok(ActionResult::summary("Local TTS is ready").result(json!({
                     "ready": true,
                     "provider": engine.provider_id(),
-                    "voices": voices,
+                    "voices": engine.voices(),
                 })))
             }
-            EngineState::Failed(error) => Err(PluginError::other(format!(
+            EngineState::Failed {
+                provider: failed_provider,
+                error,
+            } if failed_provider == provider => Err(PluginError::other(format!(
                 "model preparation failed: {error}"
             ))),
             state => Ok(ActionResult::summary(preparation_summary(&state))
@@ -99,7 +157,7 @@ impl LocalTtsPlugin {
         }
     }
 
-    fn status(&mut self) -> PluginResult<ActionResult> {
+    fn status(&mut self, _call: &ActionCall) -> PluginResult<ActionResult> {
         let data_dir = self.data_dir()?;
         let model_dir = data_dir.join("models");
         let generated_dir = data_dir.join("generated");
@@ -119,6 +177,7 @@ impl LocalTtsPlugin {
             preparation_summary(&state)
         })
         .result(json!({
+            "provider": state_provider(&state).unwrap_or("supertonic"),
             "ready": ready,
             "modelDir": model_dir,
             "generatedDir": generated_dir,
@@ -141,6 +200,7 @@ impl LocalTtsPlugin {
 
         let voice = optional_string(config, "voice").unwrap_or_else(|| "F1".to_owned());
         let language = optional_string(config, "language").unwrap_or_else(|| "en".to_owned());
+        let provider = provider_name(config, "supertonic")?;
         let inference_steps = optional_u64(config, "inferenceSteps")
             .unwrap_or(DEFAULT_INFERENCE_STEPS as u64) as usize;
         let volume = optional_f32(config, "volume").unwrap_or(1.0);
@@ -165,19 +225,22 @@ impl LocalTtsPlugin {
             language,
             voice,
             inference_steps,
+            reference_audio: optional_string(config, "referenceAudio"),
+            reference_transcript: optional_string(config, "referenceTranscript"),
+            seed: optional_u64(config, "seed"),
         };
         request
             .validate()
             .map_err(|error| PluginError::invalid_request(error.to_string()))?;
 
-        self.start_preparation()?;
-        let cached = large_models_cached(&self.data_dir()?.join("models"));
+        self.start_preparation(&provider)?;
+        let cached = provider_models_cached(provider.as_str(), &self.data_dir()?.join("models"));
         let ready_deadline = Instant::now() + Duration::from_secs(20);
         let engine = loop {
             match self.engine_state()? {
-                EngineState::Ready(engine) => break engine,
-                EngineState::Downloading { .. } | EngineState::Loading
-                    if cached && Instant::now() < ready_deadline =>
+                EngineState::Ready(engine) if engine.provider_id() == provider => break engine,
+                EngineState::Downloading { provider: active, .. } | EngineState::Loading { provider: active }
+                    if active == provider && cached && Instant::now() < ready_deadline =>
                 {
                     thread::sleep(Duration::from_millis(200));
                 }
@@ -263,52 +326,90 @@ impl LocalTtsPlugin {
             .clone())
     }
 
-    fn start_preparation(&mut self) -> PluginResult<()> {
+    fn start_preparation(&mut self, provider: &str) -> PluginResult<()> {
         let mut state = self
             .state
             .lock()
             .map_err(|_| PluginError::other("engine state lock poisoned"))?;
-        if matches!(
-            *state,
-            EngineState::Downloading { .. } | EngineState::Loading | EngineState::Ready(_)
-        ) {
-            return Ok(());
+        if let Some(active) = state_provider(&state) {
+            if active == provider {
+                return Ok(());
+            }
+            return Err(PluginError::invalid_request(format!(
+                "provider '{active}' is already active in this plugin process; restart the plugin to switch providers"
+            )));
         }
-        let model_dir = self.data_dir()?.join("models");
+        validate_provider(provider)?;
+        let base_model_dir = self.data_dir()?.join("models");
+        let model_dir = if provider == reverb::PROVIDER_ID {
+            base_model_dir.join("reverb-tts")
+        } else {
+            base_model_dir
+        };
+        let provider_owned = provider.to_owned();
         let worker_state = Arc::clone(&self.state);
-        *state = EngineState::Downloading { progress: 0.0 };
+        *state = EngineState::Downloading {
+            provider: provider.to_owned(),
+            progress: 0.0,
+        };
         drop(state);
         let spawn_result = thread::Builder::new()
-            .name("tts-model-preparation".to_owned())
+            .name(format!("tts-{provider}-preparation"))
             .spawn(move || {
                 let progress_state = Arc::clone(&worker_state);
-                let result = TtsEngine::prepare(&model_dir, move |progress| {
-                    if let Ok(mut state) = progress_state.lock() {
-                        *state = if progress >= 1.0 {
-                            EngineState::Loading
-                        } else {
-                            EngineState::Downloading { progress }
-                        };
-                    }
-                })
-                .map(Arc::new);
+                let progress_provider = provider_owned.clone();
+                let result = if provider_owned == reverb::PROVIDER_ID {
+                    reverb::ensure_models(&model_dir, move |progress| {
+                        if let Ok(mut state) = progress_state.lock() {
+                            *state = if progress >= 1.0 {
+                                EngineState::Loading {
+                                    provider: progress_provider.clone(),
+                                }
+                            } else {
+                                EngineState::Downloading {
+                                    provider: progress_provider.clone(),
+                                    progress,
+                                }
+                            };
+                        }
+                    })
+                    .and_then(|_| ReverbEngine::load(&model_dir))
+                    .map(|engine| LoadedEngine::Reverb(Arc::new(engine)))
+                } else {
+                    TtsEngine::prepare(&model_dir, move |progress| {
+                        if let Ok(mut state) = progress_state.lock() {
+                            *state = if progress >= 1.0 {
+                                EngineState::Loading {
+                                    provider: progress_provider.clone(),
+                                }
+                            } else {
+                                EngineState::Downloading {
+                                    provider: progress_provider.clone(),
+                                    progress,
+                                }
+                            };
+                        }
+                    })
+                    .map(|engine| LoadedEngine::Supertonic(Arc::new(engine)))
+                };
                 match result {
                     Ok(engine) => {
                         if let Ok(mut state) = worker_state.lock() {
                             *state = EngineState::Ready(engine);
                         }
                     }
-                    Err(error) => set_preparation_failed(&worker_state, error.to_string()),
+                    Err(error) => {
+                        set_preparation_failed(&worker_state, provider_owned, error.to_string())
+                    }
                 }
             });
         if let Err(error) = spawn_result {
             let message = format!("could not start model preparation worker: {error}");
-            set_preparation_failed(self.state.as_ref(), message.clone());
+            set_preparation_failed(self.state.as_ref(), provider.to_owned(), message.clone());
             return Err(PluginError::other(message));
         }
         Ok(())
     }
-
     fn data_dir(&self) -> PluginResult<PathBuf> {
         self.data_dir
             .clone()
@@ -316,46 +417,74 @@ impl LocalTtsPlugin {
     }
 }
 
-fn large_models_cached(model_dir: &Path) -> bool {
-    model_dir.join("onnx/vector_estimator.onnx").is_file()
-        && model_dir.join("onnx/vocoder.onnx").is_file()
+fn validate_provider(provider: &str) -> PluginResult<()> {
+    match provider {
+        "supertonic" | reverb::PROVIDER_ID => Ok(()),
+        other => Err(PluginError::invalid_request(format!(
+            "unsupported provider '{other}'; use supertonic or reverb-tts"
+        ))),
+    }
 }
 
-fn set_preparation_failed(state: &Mutex<EngineState>, error: String) {
+fn provider_name(config: &Map<String, Value>, default: &str) -> PluginResult<String> {
+    let provider = optional_string(config, "provider").unwrap_or_else(|| default.to_owned());
+    validate_provider(&provider)?;
+    Ok(provider)
+}
+
+fn large_models_cached(model_dir: &Path) -> bool {
+    provider_models_cached("supertonic", model_dir)
+}
+
+fn provider_models_cached(provider: &str, model_dir: &Path) -> bool {
+    if provider == reverb::PROVIDER_ID {
+        let model_dir = model_dir.join("reverb-tts");
+        model_dir.join("onnx/core.onnx").is_file()
+            && model_dir.join("onnx/codec_encoder.onnx").is_file()
+    } else {
+        model_dir.join("onnx/vector_estimator.onnx").is_file()
+            && model_dir.join("onnx/vocoder.onnx").is_file()
+    }
+}
+
+fn set_preparation_failed(state: &Mutex<EngineState>, provider: String, error: String) {
     if let Ok(mut state) = state.lock() {
-        *state = EngineState::Failed(error);
+        *state = EngineState::Failed { provider, error };
     }
 }
 
 fn preparation_summary(state: &EngineState) -> String {
     match state {
         EngineState::Idle => "model preparation has not started".to_owned(),
-        EngineState::Downloading { progress } => format!(
-            "downloading model ({progress:.0}%)",
+        EngineState::Downloading { provider, progress } => format!(
+            "downloading {provider} model ({progress:.0}%)",
             progress = progress * 100.0
         ),
-        EngineState::Loading => "loading model".to_owned(),
-        EngineState::Ready(_) => "model is ready".to_owned(),
-        EngineState::Failed(error) => format!("model preparation failed: {error}"),
+        EngineState::Loading { provider } => format!("loading {provider} model"),
+        EngineState::Ready(engine) => format!("{} model is ready", engine.provider_id()),
+        EngineState::Failed { provider, error } => {
+            format!("{provider} model preparation failed: {error}")
+        }
     }
 }
 
 fn preparation_result(state: &EngineState) -> Value {
     json!({
+        "provider": state_provider(state),
         "status": match state {
             EngineState::Idle => "idle",
             EngineState::Downloading { .. } => "downloading",
-            EngineState::Loading => "loading",
+            EngineState::Loading { .. } => "loading",
             EngineState::Ready(_) => "ready",
-            EngineState::Failed(_) => "failed",
+            EngineState::Failed { .. } => "failed",
         },
         "progress": match state {
-            EngineState::Downloading { progress } => Some(*progress),
+            EngineState::Downloading { progress, .. } => Some(*progress),
             EngineState::Ready(_) => Some(1.0),
             _ => None,
         },
         "error": match state {
-            EngineState::Failed(error) => Some(error.clone()),
+            EngineState::Failed { error, .. } => Some(error.clone()),
             _ => None,
         },
     })

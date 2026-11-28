@@ -13,6 +13,7 @@ use ort::value::Tensor;
 use rand::{Rng, SeedableRng};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+use textintel::speech::{normalize_for_speech, segmentation, SpeechLocale, SpeechOptions};
 use unicode_normalization::UnicodeNormalization;
 
 const MODEL_REPO: &str = "Supertone/supertonic-3";
@@ -38,7 +39,7 @@ const MODEL_FILES: &[&str] = &[
     "voice_styles/F5.json",
 ];
 
-const MAX_TEXT_CHARS: usize = 10_000;
+pub(crate) const MAX_TEXT_CHARS: usize = 10_000;
 const MAX_INFERENCE_STEPS: usize = 50;
 const MAX_CHUNK_CHARS: usize = 200;
 const MAX_CHUNK_DURATION_SECS: f64 = 60.0;
@@ -50,9 +51,9 @@ const MAX_SAMPLE_RATE: u32 = 192_000;
 const MAX_LATENT_DIM: usize = 8192;
 
 #[derive(Debug, Deserialize)]
-struct ManifestEntry {
-    sha256: String,
-    size: u64,
+pub(crate) struct ManifestEntry {
+    pub(crate) sha256: String,
+    pub(crate) size: u64,
 }
 
 pub struct ModelPaths {
@@ -118,7 +119,7 @@ fn hash_file(path: &Path) -> Result<(u64, String)> {
     Ok((size, hex_digest(&hasher.finalize())))
 }
 
-fn cached_file_valid(path: &Path, expected: &ManifestEntry) -> bool {
+pub(crate) fn cached_file_valid(path: &Path, expected: &ManifestEntry) -> bool {
     match hash_file(path) {
         Ok((size, digest)) => {
             size == expected.size && digest.eq_ignore_ascii_case(&expected.sha256)
@@ -146,18 +147,20 @@ impl<W: Write> Write for HashWriter<W> {
     }
 }
 
-fn download_file(
+pub(crate) fn download_file(
     client: &reqwest::blocking::Client,
     model_dir: &Path,
     file: &str,
     expected: &ManifestEntry,
+    repo: &str,
+    revision: &str,
 ) -> Result<PathBuf> {
     let destination = model_dir.join(file);
     if let Some(parent) = destination.parent() {
         fs::create_dir_all(parent)?;
     }
     let temporary = destination.with_extension("download");
-    let url = format!("https://huggingface.co/{MODEL_REPO}/resolve/{MODEL_REVISION}/{file}");
+    let url = format!("https://huggingface.co/{repo}/resolve/{revision}/{file}");
     let response = client
         .get(&url)
         .send()
@@ -217,7 +220,14 @@ where
             if path.exists() {
                 let _ = fs::remove_file(&path);
             }
-            download_file(&client, model_dir, file, expected)?
+            download_file(
+                &client,
+                model_dir,
+                file,
+                expected,
+                MODEL_REPO,
+                MODEL_REVISION,
+            )?
         };
         paths.insert((*file).to_owned(), path);
         on_progress((index + 1) as f32 / total as f32);
@@ -357,6 +367,9 @@ pub struct SynthesisRequest {
     pub language: String,
     pub voice: String,
     pub inference_steps: usize,
+    pub reference_audio: Option<String>,
+    pub reference_transcript: Option<String>,
+    pub seed: Option<u64>,
 }
 
 impl SynthesisRequest {
@@ -473,7 +486,7 @@ impl TtsEngine {
     }
 }
 
-fn initialize_ort() -> Result<()> {
+pub(crate) fn initialize_ort() -> Result<()> {
     let environment =
         ort::environment::Environment::current().context("ONNX Runtime initialization failed")?;
     static SEVERITY: std::sync::Once = std::sync::Once::new();
@@ -488,76 +501,16 @@ fn build_session(path: &Path) -> Result<ort::session::Session> {
         .with_context(|| format!("could not load ONNX session {}", path.display()))
 }
 
-fn is_unspaced_break(characters: &[char], index: usize) -> bool {
-    let character = characters[index];
-    if matches!(character, '.' | ',' | ':') {
-        let numeric_before = index > 0 && characters[index - 1].is_numeric();
-        let numeric_after = index + 1 < characters.len() && characters[index + 1].is_numeric();
-        if numeric_before && numeric_after {
-            return false;
-        }
-    }
-    matches!(
-        character,
-        '.' | '!' | '?' | ',' | ';' | ':' | '…' | '。' | '！' | '？' | '、'
-    )
-}
-
-fn split_unspaced_segment(segment: &str, max_chars: usize) -> Vec<String> {
-    let characters: Vec<char> = segment.chars().collect();
-    let mut chunks = Vec::new();
-    let mut start = 0_usize;
-    while characters.len() - start > max_chars {
-        let hard_end = start + max_chars;
-        let end = (start + 1..=hard_end)
-            .rev()
-            .find(|end| is_unspaced_break(&characters, end - 1))
-            .unwrap_or(hard_end);
-        chunks.push(characters[start..end].iter().collect());
-        start = end;
-    }
-    if start < characters.len() {
-        chunks.push(characters[start..].iter().collect());
-    }
-    chunks
-}
-
-fn split_text(text: &str, max_chars: usize) -> Vec<String> {
-    let text = text.trim();
-    if text.is_empty() {
-        return Vec::new();
-    }
-    if text.chars().count() <= max_chars {
-        return vec![text.to_owned()];
-    }
-    let mut chunks = Vec::new();
-    let mut current = String::new();
-    let mut current_len = 0_usize;
-    for word in text.split_whitespace() {
-        let word_len = word.chars().count();
-        if word_len > max_chars {
-            if !current.is_empty() {
-                chunks.push(std::mem::take(&mut current));
-                current_len = 0;
-            }
-            chunks.extend(split_unspaced_segment(word, max_chars));
-            continue;
-        }
-        if current_len > 0 && current_len + 1 + word_len > max_chars {
-            chunks.push(std::mem::take(&mut current));
-            current_len = 0;
-        }
-        if current_len > 0 {
-            current.push(' ');
-            current_len += 1;
-        }
-        current.push_str(word);
-        current_len += word_len;
-    }
-    if !current.is_empty() {
-        chunks.push(current);
-    }
-    chunks
+fn speech_fragments(text: &str, language: &str) -> Result<(Vec<String>, String)> {
+    let locale: SpeechLocale = language.parse().map_err(|error: String| anyhow!(error))?;
+    let mut options = SpeechOptions::new(locale);
+    options.max_input_chars = MAX_TEXT_CHARS;
+    options.max_spans = MAX_TEXT_CHARS;
+    let reading = normalize_for_speech(text, &options)
+        .map_err(|error| anyhow!("speech normalization failed: {error}"))?;
+    let fragments =
+        segmentation::split_sentences_with_options(&reading.text, &options, MAX_CHUNK_CHARS);
+    Ok((fragments, locale.code().to_owned()))
 }
 
 fn is_emoji(character: char) -> bool {
@@ -666,14 +619,15 @@ fn synthesize_samples(
     let silence_samples = (f64::from(sample_rate) * INTER_CHUNK_SILENCE_SECS).ceil() as usize;
     let mut all_samples = Vec::new();
 
-    for (index, fragment) in split_text(text, MAX_CHUNK_CHARS).iter().enumerate() {
+    let (fragments, language_tag) = speech_fragments(text, language)?;
+    for (index, fragment) in fragments.iter().enumerate() {
         if index > 0 {
             if all_samples.len() + silence_samples > max_samples {
                 return Err(anyhow!("request audio length exceeds the safety limit"));
             }
             all_samples.extend(vec![0.0; silence_samples]);
         }
-        let tagged = preprocess_chunk(fragment, language);
+        let tagged = preprocess_chunk(fragment, &language_tag);
         let chunk = synthesize_chunk(
             engine,
             &tagged,
@@ -801,7 +755,113 @@ fn synthesize_chunk(
     Ok(wav[..wav_len.min(wav.len())].to_vec())
 }
 
-fn encode_wav(samples: &[f32], sample_rate: u32) -> Result<Vec<u8>> {
+pub(crate) fn resample_reference(samples: &[f32], from_rate: u32, to_rate: u32) -> Vec<f32> {
+    if samples.is_empty() || from_rate == 0 || to_rate == 0 {
+        return Vec::new();
+    }
+    if from_rate == to_rate {
+        return samples.to_vec();
+    }
+    let ratio = to_rate as f64 / from_rate as f64;
+    let cutoff = ratio.min(1.0) * 0.94;
+    let radius = 48.0 / cutoff;
+    let out_len = ((samples.len() as u128 * to_rate as u128).div_ceil(from_rate as u128)) as usize;
+    let len = samples.len() as isize;
+
+    // The kernel of output `i` depends only on `i mod period` (shifted by whole input
+    // samples every cycle), so the weights, and their trig, are computed once per phase.
+    // Outputs whose kernel is cut by either end of the signal use the direct path.
+    let divisor = gcd(u64::from(from_rate), u64::from(to_rate));
+    let period = (u64::from(to_rate) / divisor) as usize;
+    let advance = (u64::from(from_rate) / divisor) as usize;
+    let phases: Vec<KernelPhase> = if period <= MAX_RESAMPLE_PERIOD {
+        (0..period)
+            .map(|phase| {
+                let center = phase as f64 / ratio;
+                let first = (center - radius).ceil() as isize;
+                let last = (center + radius).floor() as isize;
+                let weights =
+                    sinc_kernel(center, first, (last - first + 1) as usize, cutoff, radius);
+                KernelPhase {
+                    first,
+                    sum: weights.iter().sum(),
+                    weights,
+                }
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    let mut output = Vec::with_capacity(out_len);
+    for i in 0..out_len {
+        if !phases.is_empty() {
+            let phase = &phases[i % period];
+            let first = phase.first + ((i / period) * advance) as isize;
+            if first >= 0 && first + phase.weights.len() as isize <= len {
+                let window = &samples[first as usize..first as usize + phase.weights.len()];
+                let sum: f64 = window
+                    .iter()
+                    .zip(&phase.weights)
+                    .map(|(&sample, &weight)| f64::from(sample) * weight)
+                    .sum();
+                output.push((sum / phase.sum) as f32);
+                continue;
+            }
+        }
+        let center = i as f64 / ratio;
+        let start = ((center - radius).ceil() as isize).max(0);
+        let end = ((center + radius).floor() as isize).min(len - 1);
+        let weights = sinc_kernel(center, start, (end - start + 1) as usize, cutoff, radius);
+        let sum: f64 = samples[start as usize..=end as usize]
+            .iter()
+            .zip(&weights)
+            .map(|(&sample, &weight)| f64::from(sample) * weight)
+            .sum();
+        output.push((sum / weights.iter().sum::<f64>()) as f32);
+    }
+    output
+}
+
+/// Longest repeating cycle of output samples whose kernels are tabulated; odd rate
+/// pairs beyond it fall back to computing every kernel.
+const MAX_RESAMPLE_PERIOD: usize = 4096;
+
+/// Weights of one output sample: its first input index (negative before the signal
+/// starts) and its taps.
+struct KernelPhase {
+    first: isize,
+    weights: Vec<f64>,
+    sum: f64,
+}
+
+fn gcd(a: u64, b: u64) -> u64 {
+    if b == 0 {
+        a
+    } else {
+        gcd(b, a % b)
+    }
+}
+
+/// Blackman-windowed sinc taps for the inputs `first..first + count`, around `center`.
+fn sinc_kernel(center: f64, first: isize, count: usize, cutoff: f64, radius: f64) -> Vec<f64> {
+    (0..count)
+        .map(|offset| {
+            let distance = (first + offset as isize) as f64 - center;
+            let phase = std::f64::consts::PI * distance * cutoff;
+            let sinc = if phase.abs() < 1e-12 {
+                1.0
+            } else {
+                phase.sin() / phase
+            };
+            let angle = std::f64::consts::PI * distance / radius;
+            let window = 0.42 + 0.5 * angle.cos() + 0.08 * (2.0 * angle).cos();
+            cutoff * sinc * window
+        })
+        .collect()
+}
+
+pub(crate) fn encode_wav(samples: &[f32], sample_rate: u32) -> Result<Vec<u8>> {
     let spec = hound::WavSpec {
         channels: 1,
         sample_rate,
@@ -831,41 +891,38 @@ mod tests {
     }
 
     #[test]
-    fn split_text_bounds_long_input() {
-        let chunks = split_text(&"palabra ".repeat(200), 200);
-        assert!(chunks.len() > 1);
-        assert!(chunks.iter().all(|chunk| chunk.chars().count() <= 200));
+    fn speech_fragments_normalize_numbers_for_speech() {
+        let (fragments, language) = speech_fragments("Tengo 12 libros.", "es").unwrap();
+        assert_eq!(language, "es");
+        assert_eq!(fragments.len(), 1);
+        assert!(
+            fragments[0].contains("doce"),
+            "unexpected normalized fragment: {}",
+            fragments[0]
+        );
     }
 
     #[test]
-    fn split_text_prefers_sentence_breaks_in_unspaced_text() {
+    fn speech_fragments_bound_long_input() {
+        let (fragments, _) = speech_fragments(&"palabra ".repeat(200), "es").unwrap();
+        assert!(fragments.len() > 1);
+        assert!(fragments
+            .iter()
+            .all(|chunk| chunk.chars().count() <= MAX_CHUNK_CHARS));
+    }
+
+    #[test]
+    fn speech_fragments_respect_unspaced_sentence_breaks() {
         let hiragana = char::from_u32(0x3042).unwrap().to_string();
         let mut text = hiragana.repeat(150);
         text.push('。');
         text.push_str(&hiragana.repeat(100));
-        let chunks = split_text(&text, 200);
-        assert!(chunks.len() > 1);
-        assert!(chunks[0].ends_with('。'));
-        assert!(chunks.iter().all(|chunk| chunk.chars().count() <= 200));
-    }
-
-    #[test]
-    fn split_text_does_not_treat_decimal_points_as_sentence_breaks() {
-        let mut text = "1".repeat(100);
-        text.push_str("123.456");
-        text.push_str(&"2".repeat(150));
-        let chunks = split_text(&text, 200);
-        assert!(chunks.len() > 1);
-        assert!(chunks[0].contains("123.456"));
-        assert!(!chunks[0].ends_with('.'));
-    }
-
-    #[test]
-    fn split_text_hard_splits_unspaced_text_without_breaks() {
-        let hiragana = char::from_u32(0x3042).unwrap().to_string();
-        let chunks = split_text(&hiragana.repeat(450), 200);
-        assert_eq!(chunks[0].chars().count(), 200);
-        assert!(chunks.iter().all(|chunk| chunk.chars().count() <= 200));
+        let (fragments, _) = speech_fragments(&text, "ja").unwrap();
+        assert!(fragments.len() > 1);
+        assert!(fragments[0].ends_with('。'));
+        assert!(fragments
+            .iter()
+            .all(|chunk| chunk.chars().count() <= MAX_CHUNK_CHARS));
     }
 
     #[test]

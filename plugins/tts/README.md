@@ -71,10 +71,26 @@ bun scripts/task.ts plugins --plugin tts
 The archive contains only the manifest and executable. Model weights are not
 bundled; they are downloaded and hash-verified at runtime by the embedded engine.
 
+## Providers and licensing
+
+`supertonic` is the lightweight default provider with preset voices (`F1`-`F5`,
+`M1`-`M5`). The optional `reverb-tts` provider performs voice cloning from a
+2-30 second mono-compatible WAV plus the exact transcript of that reference:
+
+```bash
+tiktools plugin tts prepare --live --params '{"provider":"reverb-tts"}'
+tiktools plugin tts speak --live --params '{"provider":"reverb-tts","language":"es","text":"hola","referenceAudio":"/path/reference.wav","referenceTranscript":"palabras exactas del audio"}'
+```
+
+Reverb-TTS supports `de`, `en`, `es`, `fr`, `it`, `pl` and `pt`. Its model
+download is much larger than Supertonic's; weights are CC BY-NC 4.0
+(non-commercial) and the codec follows the Higgs Audio 2 Community License.
+Only one provider is active in a plugin process at a time; restart the plugin
+process to switch providers.
+
 ## Scope
 
-This first version embeds the Supertonic engine only and keeps text preparation
-lightweight: punctuation, symbols and language tags are handled in the plugin,
-but it does not reproduce the advanced server project's number/date expansion
-rules. Voice-cloning providers, remote/shared servers and the advanced HTTP
-integration intentionally remain outside this package.
+Text normalization and sentence segmentation use the `textintel` library, while
+the plugin keeps the final TTS-specific punctuation/tag handling. Voice-cloning
+is embedded locally; remote/shared servers and the advanced HTTP integration
+intentionally remain outside this package. Reverb reference input is WAV-only.

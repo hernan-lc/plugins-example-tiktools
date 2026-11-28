@@ -5,21 +5,44 @@
   "version": "0.1.0",
   "publisher": "tiktools",
   "license": "MIT",
-  "engines": { "tiktools": ">=0.3.3, <5.0.0" },
-  "categories": ["audio", "ai"],
+  "engines": {
+    "tiktools": ">=0.3.3, <5.0.0"
+  },
+  "categories": [
+    "audio",
+    "ai"
+  ],
   "repository": "https://github.com/nglmercer/plugins-example-tiktools",
   "description": "Local text-to-speech embedded directly in a TikTools process plugin.",
-  "longDescription": "Runs local speech synthesis inside the plugin process. Installing TikTools and this package is enough: no separate TTS application, server project, HTTP server, WebSocket server, admin account, token flow, or server-side playback queue. It provides local audio playback itself, and the first prepare action downloads the verified Supertonic model into the plugin data directory; speak actions synthesize WAV files and ask TikTools to play them.\n\nUse the CLI for a fully scripted setup: install the package, run `prepare`, then run `speak`.",
+  "longDescription": "Runs local speech synthesis inside the plugin process. Installing TikTools and this package is enough: no separate TTS application, server project, HTTP server, WebSocket server, admin account, token flow, or server-side playback queue. It provides local audio playback itself, and the first prepare action downloads the verified provider models into the plugin data directory; speak actions synthesize WAV files and ask TikTools to play them.\n\nUse the CLI for a fully scripted setup: install the package, run `prepare`, then run `speak`.\n\nThe default `supertonic` provider uses preset voices. The optional `reverb-tts` provider clones a voice from a short reference WAV plus its exact transcript; its weights are CC BY-NC 4.0 (non-commercial) and the codec follows the Higgs Audio 2 Community License. Text normalization and segmentation use the `textintel` library.",
   "icon": "voice",
-  "tags": ["tts", "audio", "local", "cli"],
+  "tags": [
+    "tts",
+    "audio",
+    "local",
+    "cli"
+  ],
   "runtime": "process",
   "trust": "trusted",
   "entry": "tiktools-tts-plugin",
   "protocolVersion": 1,
-  "targets": ["win32", "linux"],
-  "capabilities": ["tts", "audio.play"],
-  "permissions": ["audio.output"],
-  "capabilityProviders": [{ "capability": "audio.play", "actionType": "tts.audio-play" }],
+  "targets": [
+    "win32",
+    "linux"
+  ],
+  "capabilities": [
+    "tts",
+    "audio.play"
+  ],
+  "permissions": [
+    "audio.output"
+  ],
+  "capabilityProviders": [
+    {
+      "capability": "audio.play",
+      "actionType": "tts.audio-play"
+    }
+  ],
   "cliCommands": [
     {
       "id": "prepare",
@@ -42,73 +65,184 @@
       "id": "tts.prepare",
       "version": 1,
       "timeoutMs": 180000,
-      "title": { "default": "Prepare local TTS" },
-      "description": { "default": "Download the verified Supertonic model on first use and load it in the plugin process." },
+      "title": {
+        "default": "Prepare local TTS"
+      },
+      "description": {
+        "default": "Download verified provider models on first use and load the selected provider in the plugin process."
+      },
       "tag": "tts",
-      "requiredCapabilities": ["tts"],
-      "fields": []
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": [
+        {
+          "key": "provider",
+          "label": {
+            "default": "Provider"
+          },
+          "kind": "select",
+          "value": "supertonic",
+          "options": [
+            {
+              "value": "supertonic"
+            },
+            {
+              "value": "reverb-tts"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "tts.status",
       "version": 1,
       "timeoutMs": 10000,
-      "title": { "default": "Check local TTS status" },
+      "title": {
+        "default": "Check local TTS status"
+      },
       "tag": "tts",
-      "requiredCapabilities": ["tts"],
-      "fields": []
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": [
+        {
+          "key": "provider",
+          "label": {
+            "default": "Provider"
+          },
+          "kind": "select",
+          "value": "supertonic",
+          "options": [
+            {
+              "value": "supertonic"
+            },
+            {
+              "value": "reverb-tts"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "tts.speak",
       "version": 1,
       "timeoutMs": 180000,
-      "title": { "default": "Speak text locally" },
-      "description": { "default": "Synthesize text with the embedded local engine and play the generated WAV through TikTools." },
+      "title": {
+        "default": "Speak text locally"
+      },
+      "description": {
+        "default": "Synthesize text with the embedded local engine and play the generated WAV through TikTools. `reverb-tts` requires a reference WAV and exact transcript."
+      },
       "tag": "tts",
-      "requiredCapabilities": ["tts", "audio.play"],
+      "requiredCapabilities": [
+        "tts",
+        "audio.play"
+      ],
       "fields": [
         {
+          "key": "provider",
+          "label": {
+            "default": "Provider"
+          },
+          "kind": "select",
+          "value": "supertonic",
+          "options": [
+            {
+              "value": "supertonic",
+              "label": {
+                "default": "Supertonic preset voices"
+              }
+            },
+            {
+              "value": "reverb-tts",
+              "label": {
+                "default": "Reverb-TTS voice cloning (non-commercial)"
+              }
+            }
+          ]
+        },
+        {
           "key": "text",
-          "label": { "default": "Text" },
+          "label": {
+            "default": "Text"
+          },
           "kind": "text",
           "value": "",
-          "hint": { "default": "Template placeholders are resolved before the plugin receives the action." }
+          "hint": {
+            "default": "Template placeholders are resolved before the plugin receives the action."
+          }
         },
         {
           "key": "stripPrefix",
-          "label": { "default": "Command prefix to remove" },
+          "label": {
+            "default": "Command prefix to remove"
+          },
           "kind": "text",
           "value": "",
-          "hint": { "default": "For chat commands such as !voice. Leave empty for normal text." },
-          "uiHints": { "advanced": true }
+          "hint": {
+            "default": "For chat commands such as !voice. Leave empty for normal text."
+          },
+          "uiHints": {
+            "advanced": true
+          }
         },
         {
           "key": "voice",
-          "label": { "default": "Voice" },
+          "label": {
+            "default": "Voice"
+          },
           "kind": "select",
           "value": "F1",
           "options": [
-            { "value": "F1" },
-            { "value": "F2" },
-            { "value": "F3" },
-            { "value": "F4" },
-            { "value": "F5" },
-            { "value": "M1" },
-            { "value": "M2" },
-            { "value": "M3" },
-            { "value": "M4" },
-            { "value": "M5" }
+            {
+              "value": "F1"
+            },
+            {
+              "value": "F2"
+            },
+            {
+              "value": "F3"
+            },
+            {
+              "value": "F4"
+            },
+            {
+              "value": "F5"
+            },
+            {
+              "value": "M1"
+            },
+            {
+              "value": "M2"
+            },
+            {
+              "value": "M3"
+            },
+            {
+              "value": "M4"
+            },
+            {
+              "value": "M5"
+            }
           ]
         },
         {
           "key": "language",
-          "label": { "default": "Language" },
+          "label": {
+            "default": "Language"
+          },
           "kind": "text",
           "value": "en",
-          "hint": { "default": "Examples: en, es, pt, fr, de, ja, ko." }
+          "hint": {
+            "default": "Examples: en, es, pt, fr, de, ja, ko."
+          }
         },
         {
           "key": "volume",
-          "label": { "default": "Volume" },
+          "label": {
+            "default": "Volume"
+          },
           "kind": "range",
           "value": "1",
           "min": 0,
@@ -117,24 +251,87 @@
         },
         {
           "key": "overlap",
-          "label": { "default": "If speech is already playing" },
+          "label": {
+            "default": "If speech is already playing"
+          },
           "kind": "select",
           "value": "allow",
           "options": [
-            { "value": "allow", "label": { "default": "Allow overlap" } },
-            { "value": "restart", "label": { "default": "Restart current audio" } },
-            { "value": "drop", "label": { "default": "Drop new speech" } }
+            {
+              "value": "allow",
+              "label": {
+                "default": "Allow overlap"
+              }
+            },
+            {
+              "value": "restart",
+              "label": {
+                "default": "Restart current audio"
+              }
+            },
+            {
+              "value": "drop",
+              "label": {
+                "default": "Drop new speech"
+              }
+            }
           ]
         },
         {
           "key": "inferenceSteps",
-          "label": { "default": "Inference steps" },
+          "label": {
+            "default": "Inference steps"
+          },
           "kind": "number",
           "value": "5",
           "min": 1,
           "max": 50,
           "step": 1,
-          "uiHints": { "advanced": true }
+          "uiHints": {
+            "advanced": true
+          }
+        },
+        {
+          "key": "referenceAudio",
+          "label": {
+            "default": "Reference WAV (Reverb-TTS)"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Absolute path to a 2-30 second WAV. Required only for reverb-tts."
+          },
+          "uiHints": {
+            "advanced": true
+          }
+        },
+        {
+          "key": "referenceTranscript",
+          "label": {
+            "default": "Reference transcript (Reverb-TTS)"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Exact words spoken in the reference audio. Required only for reverb-tts."
+          },
+          "uiHints": {
+            "advanced": true
+          }
+        },
+        {
+          "key": "seed",
+          "label": {
+            "default": "Random seed"
+          },
+          "kind": "number",
+          "value": "",
+          "hint": {
+            "default": "Optional reproducibility seed for reverb-tts."
+          },
+          "uiHints": {
+            "advanced": true
+          }
         }
       ]
     },
@@ -142,14 +339,55 @@
       "id": "tts.audio-play",
       "version": 1,
       "timeoutMs": 180000,
-      "title": { "default": "Play audio locally" },
-      "description": { "default": "Play a local audio file through the plugin output device. Used as the fallback audio.play provider so this package is self-contained." },
+      "title": {
+        "default": "Play audio locally"
+      },
+      "description": {
+        "default": "Play a local audio file through the plugin output device. Used as the fallback audio.play provider so this package is self-contained."
+      },
       "tag": "audio",
-      "requiredCapabilities": ["audio.play"],
+      "requiredCapabilities": [
+        "audio.play"
+      ],
       "fields": [
-        { "key": "fileRef", "label": { "default": "Audio file" }, "kind": "media", "value": "" },
-        { "key": "volume", "label": { "default": "Volume" }, "kind": "range", "value": "1", "min": 0, "max": 1, "step": 0.05 },
-        { "key": "overlap", "label": { "default": "If already playing" }, "kind": "select", "value": "allow", "options": [{ "value": "allow" }, { "value": "restart" }, { "value": "drop" }] }
+        {
+          "key": "fileRef",
+          "label": {
+            "default": "Audio file"
+          },
+          "kind": "media",
+          "value": ""
+        },
+        {
+          "key": "volume",
+          "label": {
+            "default": "Volume"
+          },
+          "kind": "range",
+          "value": "1",
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        },
+        {
+          "key": "overlap",
+          "label": {
+            "default": "If already playing"
+          },
+          "kind": "select",
+          "value": "allow",
+          "options": [
+            {
+              "value": "allow"
+            },
+            {
+              "value": "restart"
+            },
+            {
+              "value": "drop"
+            }
+          ]
+        }
       ]
     }
   ],
@@ -157,29 +395,41 @@
     {
       "templateVersion": 1,
       "id": "chat-command-tts",
-      "title": { "default": "Chat command to local speech" },
-      "description": { "default": "Speak TikTok chat messages that start with a command prefix using the embedded local speech engine." },
+      "title": {
+        "default": "Chat command to local speech"
+      },
+      "description": {
+        "default": "Speak TikTok chat messages that start with a command prefix using the embedded local speech engine."
+      },
       "icon": "voice",
       "params": {
         "type": "object",
         "properties": {
           "command": {
             "type": "string",
-            "title": { "default": "Command prefix" },
+            "title": {
+              "default": "Command prefix"
+            },
             "default": "!voice"
           },
           "voice": {
             "type": "string",
-            "title": { "default": "Voice" },
+            "title": {
+              "default": "Voice"
+            },
             "default": "F1"
           },
           "language": {
             "type": "string",
-            "title": { "default": "Language" },
+            "title": {
+              "default": "Language"
+            },
             "default": "en"
           }
         },
-        "required": ["command"]
+        "required": [
+          "command"
+        ]
       },
       "actions": [
         {
