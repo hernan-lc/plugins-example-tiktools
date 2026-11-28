@@ -24,15 +24,16 @@ After installing the `.plugin` package in TikTools:
 ```bash
 tiktools plugin enable sonicboom.direct
 tiktools plugin start sonicboom.direct
-tiktools plugin sonicboom.direct prepare
-tiktools plugin sonicboom.direct status
-tiktools plugin sonicboom.direct speak --params '{"text":"hola","voice":"F1","language":"es"}'
+tiktools plugin sonicboom.direct prepare --live
+tiktools plugin sonicboom.direct status --live
+tiktools plugin sonicboom.direct speak --live --params '{"text":"hola","voice":"F1","language":"es"}'
 ```
 
+Without `--live`, the CLI only prints the dry-run action it would execute.
 The equivalent generic action form is:
 
 ```bash
-tiktools plugin action sonicboom.direct.speak \
+tiktools plugin action sonicboom.direct.speak --live \
   --config '{"text":"hola","voice":"F1","language":"es","volume":"1","overlap":"allow"}'
 ```
 
@@ -49,9 +50,10 @@ SonicBoom server policy is involved.
 
 ## Build
 
-Linux development builds need a C++ toolchain, CMake, `pkg-config` and
-`libssl-dev` because the pinned SonicBoom revision uses native TLS for model
-downloads. From this repository root:
+Linux development builds need a C++ toolchain, CMake, `pkg-config`,
+`libssl-dev` and `libasound2-dev`: the pinned SonicBoom revision uses native TLS
+for model downloads and local playback uses ALSA through Rodio. From this
+repository root:
 
 ```bash
 cargo build --release --locked --manifest-path plugins/sonicboom-direct/Cargo.toml
