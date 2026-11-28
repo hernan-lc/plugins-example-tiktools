@@ -488,7 +488,15 @@ fn build_session(path: &Path) -> Result<ort::session::Session> {
         .with_context(|| format!("could not load ONNX session {}", path.display()))
 }
 
-fn is_unspaced_break(character: char) -> bool {
+fn is_unspaced_break(characters: &[char], index: usize) -> bool {
+    let character = characters[index];
+    if matches!(character, '.' | ',' | ':') {
+        let numeric_before = index > 0 && characters[index - 1].is_numeric();
+        let numeric_after = index + 1 < characters.len() && characters[index + 1].is_numeric();
+        if numeric_before && numeric_after {
+            return false;
+        }
+    }
     matches!(
         character,
         '.' | '!' | '?' | ',' | ';' | ':' | '…' | '。' | '！' | '？' | '、'
@@ -503,7 +511,7 @@ fn split_unspaced_segment(segment: &str, max_chars: usize) -> Vec<String> {
         let hard_end = start + max_chars;
         let end = (start + 1..=hard_end)
             .rev()
-            .find(|end| is_unspaced_break(characters[end - 1]))
+            .find(|end| is_unspaced_break(&characters, end - 1))
             .unwrap_or(hard_end);
         chunks.push(characters[start..end].iter().collect());
         start = end;
@@ -839,6 +847,17 @@ mod tests {
         assert!(chunks.len() > 1);
         assert!(chunks[0].ends_with('。'));
         assert!(chunks.iter().all(|chunk| chunk.chars().count() <= 200));
+    }
+
+    #[test]
+    fn split_text_does_not_treat_decimal_points_as_sentence_breaks() {
+        let mut text = "1".repeat(100);
+        text.push_str("123.456");
+        text.push_str(&"2".repeat(150));
+        let chunks = split_text(&text, 200);
+        assert!(chunks.len() > 1);
+        assert!(chunks[0].contains("123.456"));
+        assert!(!chunks[0].ends_with('.'));
     }
 
     #[test]
