@@ -488,6 +488,32 @@ fn build_session(path: &Path) -> Result<ort::session::Session> {
         .with_context(|| format!("could not load ONNX session {}", path.display()))
 }
 
+fn is_unspaced_break(character: char) -> bool {
+    matches!(
+        character,
+        '.' | '!' | '?' | ',' | ';' | ':' | '…' | '。' | '！' | '？' | '、'
+    )
+}
+
+fn split_unspaced_segment(segment: &str, max_chars: usize) -> Vec<String> {
+    let characters: Vec<char> = segment.chars().collect();
+    let mut chunks = Vec::new();
+    let mut start = 0_usize;
+    while characters.len() - start > max_chars {
+        let hard_end = start + max_chars;
+        let end = (start + 1..=hard_end)
+            .rev()
+            .find(|end| is_unspaced_break(characters[end - 1]))
+            .unwrap_or(hard_end);
+        chunks.push(characters[start..end].iter().collect());
+        start = end;
+    }
+    if start < characters.len() {
+        chunks.push(characters[start..].iter().collect());
+    }
+    chunks
+}
+
 fn split_text(text: &str, max_chars: usize) -> Vec<String> {
     let text = text.trim();
     if text.is_empty() {
@@ -506,16 +532,7 @@ fn split_text(text: &str, max_chars: usize) -> Vec<String> {
                 chunks.push(std::mem::take(&mut current));
                 current_len = 0;
             }
-            let mut piece = String::new();
-            for character in word.chars() {
-                if piece.chars().count() == max_chars {
-                    chunks.push(std::mem::take(&mut piece));
-                }
-                piece.push(character);
-            }
-            if !piece.is_empty() {
-                chunks.push(piece);
-            }
+            chunks.extend(split_unspaced_segment(word, max_chars));
             continue;
         }
         if current_len > 0 && current_len + 1 + word_len > max_chars {
@@ -809,6 +826,26 @@ mod tests {
     fn split_text_bounds_long_input() {
         let chunks = split_text(&"palabra ".repeat(200), 200);
         assert!(chunks.len() > 1);
+        assert!(chunks.iter().all(|chunk| chunk.chars().count() <= 200));
+    }
+
+    #[test]
+    fn split_text_prefers_sentence_breaks_in_unspaced_text() {
+        let hiragana = char::from_u32(0x3042).unwrap().to_string();
+        let mut text = hiragana.repeat(150);
+        text.push('。');
+        text.push_str(&hiragana.repeat(100));
+        let chunks = split_text(&text, 200);
+        assert!(chunks.len() > 1);
+        assert!(chunks[0].ends_with('。'));
+        assert!(chunks.iter().all(|chunk| chunk.chars().count() <= 200));
+    }
+
+    #[test]
+    fn split_text_hard_splits_unspaced_text_without_breaks() {
+        let hiragana = char::from_u32(0x3042).unwrap().to_string();
+        let chunks = split_text(&hiragana.repeat(450), 200);
+        assert_eq!(chunks[0].chars().count(), 200);
         assert!(chunks.iter().all(|chunk| chunk.chars().count() <= 200));
     }
 
