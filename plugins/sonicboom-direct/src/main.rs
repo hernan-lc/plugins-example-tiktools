@@ -17,7 +17,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     thread,
-    time::{Duration, Instant, SystemTime},
+    time::{Duration, SystemTime},
 };
 
 use serde_json::{json, Map, Value};
@@ -164,27 +164,13 @@ impl SonicBoomDirectPlugin {
             .map_err(|error| PluginError::invalid_request(error.to_string()))?;
 
         self.start_preparation()?;
-        let model_dir = self.data_dir()?.join("models");
-        let large_models_cached = model_dir.join("onnx/vector_estimator.onnx").is_file()
-            && model_dir.join("onnx/vocoder.onnx").is_file();
-        let loading_deadline = Instant::now() + Duration::from_secs(150);
-        let engine = loop {
-            match self.engine_state()? {
-                EngineState::Ready(engine) => break engine,
-                EngineState::Loading if Instant::now() < loading_deadline => {
-                    thread::sleep(Duration::from_millis(200));
-                }
-                EngineState::Downloading { .. }
-                    if large_models_cached && Instant::now() < loading_deadline =>
-                {
-                    thread::sleep(Duration::from_millis(200));
-                }
-                state => {
-                    return Err(PluginError::other(format!(
-                        "SonicBoom model is not ready: {}",
-                        preparation_summary(&state)
-                    )))
-                }
+        let engine = match self.engine_state()? {
+            EngineState::Ready(engine) => engine,
+            state => {
+                return Err(PluginError::other(format!(
+                    "SonicBoom model is not ready: {}. Run prepare and wait for status to become ready.",
+                    preparation_summary(&state)
+                )))
             }
         };
         let output = engine
