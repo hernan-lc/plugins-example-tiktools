@@ -8,6 +8,7 @@ members = [
     "plugins/remote-control",
     "plugins/sonora",
     "plugins/sonicboom/backend",
+    "plugins/tts",
     "plugins/textintel",
     "crates/tiktools-audio-rodio",
 ]
