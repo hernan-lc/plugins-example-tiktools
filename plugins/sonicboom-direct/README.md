@@ -1,0 +1,71 @@
+# SonicBoom Direct TTS
+
+A clean, CLI-first SonicBoom integration for TikTools.
+
+This package embeds the SonicBoom library directly in a TikTools process plugin.
+It does **not** use the older server integration path:
+
+- no SonicBoom HTTP server;
+- no WebSocket transport;
+- no admin account, bearer token, or `serverUrl` setting;
+- no server-side playback queue;
+- no Vue WebView or browser tour required for normal use.
+
+The first `prepare` action downloads the verified Supertonic model into the
+plugin data directory. `speak` synthesizes a WAV there and returns an
+`audio-play` host intent, so TikTools owns playback.
+
+## CLI flow
+
+After installing the `.plugin` package in TikTools:
+
+```bash
+tiktools plugin enable sonicboom.direct
+tiktools plugin start sonicboom.direct
+tiktools plugin sonicboom.direct prepare
+tiktools plugin sonicboom.direct status
+tiktools plugin sonicboom.direct speak --params '{"text":"hola","voice":"F1","language":"es"}'
+```
+
+The equivalent generic action form is:
+
+```bash
+tiktools plugin action sonicboom.direct.speak \
+  --config '{"text":"hola","voice":"F1","language":"es","volume":"1","overlap":"allow"}'
+```
+
+`prepare` can take several minutes on the first run because it downloads and
+loads the model. Later runs reuse the same plugin-local model directory.
+`status` reports whether the engine is loaded in the current plugin process.
+
+## Automation template
+
+The manifest includes one template, **Chat command to local speech**. Its default
+trigger is a TikTok chat message starting with `!voice`; the plugin removes the
+prefix and speaks the remaining message locally. No custom backend observer or
+SonicBoom server policy is involved.
+
+## Build
+
+Linux development builds need a C++ toolchain, CMake, `pkg-config` and
+`libssl-dev` because the pinned SonicBoom revision uses native TLS for model
+downloads. From this repository root:
+
+```bash
+cargo build --release --locked --manifest-path plugins/sonicboom-direct/Cargo.toml
+```
+
+From a TikTools checkout, package it with the normal plugin tooling:
+
+```bash
+bun scripts/task.ts plugins --plugin sonicboom-direct
+```
+
+The archive contains only the manifest and executable. Model weights are not
+bundled; they are downloaded and hash-verified at runtime by SonicBoom.
+
+## Scope
+
+This first version embeds the Supertonic engine only. Voice-cloning providers,
+remote/shared servers and the advanced HTTP integration intentionally remain
+outside this package.

@@ -1,0 +1,348 @@
+#![forbid(unsafe_code)]
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
+
+//! Direct SonicBoom text-to-speech integration.
+//!
+//! This plugin embeds the SonicBoom library in its own isolated process. It
+//! deliberately has no HTTP server, WebSocket transport, token flow, admin
+//! account, or server-side playback queue: synthesis produces a WAV inside
+//! the plugin data directory and playback is delegated to TikTools through
+//! an `audio-play` host intent.
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
+
+use serde_json::{json, Map, Value};
+use sonicboom::engine::{EngineConfig, SonicBoomEngine, SynthesisRequest};
+use tiktools_plugin_sdk::prelude::*;
+
+const DEFAULT_INFERENCE_STEPS: usize = 5;
+const GENERATED_MAX_AGE: Duration = Duration::from_secs(60 * 60);
+const GENERATED_MAX_BYTES: u64 = 64 * 1024 * 1024;
+
+#[derive(Default)]
+struct SonicBoomDirectPlugin {
+    engine: Option<Arc<SonicBoomEngine>>,
+    data_dir: Option<PathBuf>,
+}
+
+impl Plugin for SonicBoomDirectPlugin {
+    fn initialize(&mut self, _context: &PluginContext) -> PluginResult<()> {
+        let data_dir = tiktools_plugin_sdk::process::data_dir()?.join("sonicboom.direct");
+        fs::create_dir_all(data_dir.join("models")).map_err(|error| {
+            PluginError::other(format!("could not create model directory: {error}"))
+        })?;
+        fs::create_dir_all(data_dir.join("generated")).map_err(|error| {
+            PluginError::other(format!("could not create generated directory: {error}"))
+        })?;
+        self.data_dir = Some(data_dir);
+        Ok(())
+    }
+
+    fn action(&mut self, _context: &PluginContext, call: ActionCall) -> PluginResult<ActionResult> {
+        match call.action_type() {
+            Some("sonicboom.direct.prepare") => self.prepare(),
+            Some("sonicboom.direct.status") => self.status(),
+            Some("sonicboom.direct.speak") => self.speak(call.config()),
+            Some(action) => Err(PluginError::unsupported(action)),
+            None => Err(PluginError::invalid_request("action has no typeId")),
+        }
+    }
+}
+
+impl SonicBoomDirectPlugin {
+    fn prepare(&mut self) -> PluginResult<ActionResult> {
+        let engine = self.ensure_engine()?;
+        let voices = engine.voices().map(str::to_owned).collect::<Vec<_>>();
+        Ok(
+            ActionResult::summary("SonicBoom direct TTS is ready").result(json!({
+                "ready": true,
+                "provider": engine.provider_id(),
+                "voices": voices,
+            })),
+        )
+    }
+
+    fn status(&mut self) -> PluginResult<ActionResult> {
+        let data_dir = self.data_dir()?;
+        let model_dir = data_dir.join("models");
+        let generated_dir = data_dir.join("generated");
+        let generated_files = fs::read_dir(&generated_dir)
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .filter(|entry| entry.path().is_file())
+                    .count()
+            })
+            .unwrap_or_default();
+        let ready = self.engine.is_some();
+        Ok(ActionResult::summary(if ready {
+            "SonicBoom direct TTS is ready"
+        } else {
+            "SonicBoom direct TTS is not loaded yet"
+        })
+        .result(json!({
+            "ready": ready,
+            "modelDir": model_dir,
+            "generatedDir": generated_dir,
+            "generatedFiles": generated_files,
+        })))
+    }
+
+    fn speak(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        let text = required_string(config, "text")?;
+        let text = strip_prefix(&text, optional_string(config, "stripPrefix").as_deref());
+        if text.is_empty() {
+            return Err(PluginError::invalid_request(
+                "text is empty after stripPrefix",
+            ));
+        }
+
+        let voice = optional_string(config, "voice").unwrap_or_else(|| "F1".to_owned());
+        let language = optional_string(config, "language").unwrap_or_else(|| "en".to_owned());
+        let inference_steps = optional_u64(config, "inferenceSteps")
+            .unwrap_or(DEFAULT_INFERENCE_STEPS as u64) as usize;
+        let volume = optional_f32(config, "volume").unwrap_or(1.0);
+        if !volume.is_finite() || !(0.0..=1.0).contains(&volume) {
+            return Err(PluginError::invalid_request(
+                "volume must be between 0 and 1",
+            ));
+        }
+        let overlap = match optional_string(config, "overlap").as_deref() {
+            None | Some("allow") => AudioOverlap::Allow,
+            Some("restart") => AudioOverlap::Restart,
+            Some("drop") => AudioOverlap::Drop,
+            Some(value) => {
+                return Err(PluginError::invalid_request(format!(
+                    "unsupported overlap mode: {value}"
+                )));
+            }
+        };
+
+        let request = SynthesisRequest {
+            text,
+            language,
+            voice,
+            inference_steps,
+        };
+        request
+            .validate()
+            .map_err(|error| PluginError::invalid_request(error.to_string()))?;
+
+        let engine = self.ensure_engine()?;
+        let output = engine
+            .synthesize(&request)
+            .map_err(|error| PluginError::other(format!("speech synthesis failed: {error}")))?;
+        let generated_dir = self.data_dir()?.join("generated");
+        prune_generated(&generated_dir);
+        let path = write_wav(&generated_dir, &output.wav)?;
+        let path_string = path.to_string_lossy().into_owned();
+
+        Ok(ActionResult::summary("Speech synthesized")
+            .result(json!({
+                "provider": engine.provider_id(),
+                "sampleRate": output.sample_rate,
+                "bytes": output.wav.len(),
+                "path": path_string,
+            }))
+            .intent(HostIntent::audio_play(
+                AudioPlayIntent::from_path(path_string)
+                    .volume(volume)
+                    .overlap(overlap),
+            )))
+    }
+
+    fn ensure_engine(&mut self) -> PluginResult<Arc<SonicBoomEngine>> {
+        if let Some(engine) = &self.engine {
+            return Ok(Arc::clone(engine));
+        }
+        let model_dir = self.data_dir()?.join("models");
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|error| PluginError::other(format!("could not start runtime: {error}")))?;
+        let engine = runtime
+            .block_on(SonicBoomEngine::prepare(
+                EngineConfig::new(model_dir),
+                |_| {},
+            ))
+            .map_err(|error| PluginError::other(format!("model preparation failed: {error}")))?;
+        self.engine = Some(Arc::clone(&engine));
+        Ok(engine)
+    }
+
+    fn data_dir(&self) -> PluginResult<PathBuf> {
+        self.data_dir
+            .clone()
+            .ok_or_else(|| PluginError::other("plugin data directory is not initialized"))
+    }
+}
+
+fn strip_prefix(text: &str, prefix: Option<&str>) -> String {
+    let Some(prefix) = prefix.map(str::trim).filter(|value| !value.is_empty()) else {
+        return text.to_owned();
+    };
+    text.strip_prefix(prefix)
+        .map(str::trim_start)
+        .unwrap_or(text)
+        .to_owned()
+}
+
+fn required_string(config: &Map<String, Value>, key: &str) -> PluginResult<String> {
+    config
+        .get(key)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+        .ok_or_else(|| PluginError::invalid_request(format!("missing or empty {key}")))
+}
+
+fn optional_string(config: &Map<String, Value>, key: &str) -> Option<String> {
+    config
+        .get(key)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+}
+
+fn optional_u64(config: &Map<String, Value>, key: &str) -> Option<u64> {
+    config.get(key).and_then(|value| match value {
+        Value::Number(value) => value.as_u64(),
+        Value::String(value) => value.parse().ok(),
+        _ => None,
+    })
+}
+
+fn optional_f32(config: &Map<String, Value>, key: &str) -> Option<f32> {
+    config.get(key).and_then(|value| match value {
+        Value::Number(value) => value.as_f64().map(|value| value as f32),
+        Value::String(value) => value.parse().ok(),
+        _ => None,
+    })
+}
+
+fn write_wav(generated_dir: &Path, bytes: &[u8]) -> PluginResult<PathBuf> {
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    let path = generated_dir.join(format!("{id}.wav"));
+    let temporary = generated_dir.join(format!("{id}.wav.tmp"));
+    fs::write(&temporary, bytes)
+        .map_err(|error| PluginError::other(format!("could not write generated audio: {error}")))?;
+    fs::rename(&temporary, &path).map_err(|error| {
+        let _ = fs::remove_file(&temporary);
+        PluginError::other(format!("could not finalize generated audio: {error}"))
+    })?;
+    Ok(path)
+}
+
+fn prune_generated(generated_dir: &Path) {
+    let Ok(entries) = fs::read_dir(generated_dir) else {
+        return;
+    };
+    let now = SystemTime::now();
+    let mut files = Vec::new();
+    let mut total_bytes = 0_u64;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|value| value.to_str()) == Some("tmp") {
+            let _ = fs::remove_file(&path);
+            continue;
+        }
+        if path.extension().and_then(|value| value.to_str()) != Some("wav") {
+            continue;
+        }
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        let modified = metadata.modified().unwrap_or(now);
+        if now.duration_since(modified).unwrap_or_default() > GENERATED_MAX_AGE {
+            let _ = fs::remove_file(&path);
+            continue;
+        }
+        total_bytes += metadata.len();
+        files.push((path, modified, metadata.len()));
+    }
+    if total_bytes <= GENERATED_MAX_BYTES {
+        return;
+    }
+    files.sort_by_key(|(_, modified, _)| *modified);
+    for (path, _, bytes) in files {
+        if total_bytes <= GENERATED_MAX_BYTES {
+            break;
+        }
+        if fs::remove_file(path).is_ok() {
+            total_bytes = total_bytes.saturating_sub(bytes);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strip_prefix_only_removes_a_matching_command() {
+        assert_eq!(
+            strip_prefix("!voice hello world", Some("!voice")),
+            "hello world"
+        );
+        assert_eq!(strip_prefix("hello world", Some("!voice")), "hello world");
+        assert_eq!(strip_prefix("!voice", Some("!voice")), "");
+        assert_eq!(strip_prefix("!voice hello", Some("")), "!voice hello");
+    }
+
+    #[test]
+    fn write_wav_finalizes_through_a_temporary_file() {
+        let root = std::env::temp_dir().join(format!(
+            "sonicboom-direct-test-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let path = write_wav(&root, b"RIFFtest").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"RIFFtest");
+        assert!(path.extension().is_some_and(|value| value == "wav"));
+        assert!(fs::read_dir(&root)
+            .unwrap()
+            .flatten()
+            .all(|entry| entry.path().extension().is_none_or(|value| value != "tmp")));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn manifest_is_a_valid_cli_first_process_plugin() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("plugin.json");
+        let source = fs::read_to_string(path).unwrap();
+        let manifest = tiktools_plugin_api::manifest::PluginManifest::from_json_str(&source)
+            .unwrap_or_else(|error| panic!("manifest should parse: {error}"));
+
+        assert_eq!(manifest.id, "sonicboom.direct");
+        assert_eq!(manifest.schema_version, 3);
+        assert_eq!(
+            manifest.runtime,
+            tiktools_plugin_api::manifest::PluginRuntimeKind::Process
+        );
+        assert_eq!(manifest.cli_commands.len(), 3);
+        assert_eq!(manifest.templates.len(), 1);
+        assert!(manifest.http.is_none());
+        assert!(!manifest
+            .capabilities
+            .iter()
+            .any(|value| value == "http.request"));
+        assert!(!manifest
+            .permissions
+            .iter()
+            .any(|value| value == "network.bind"));
+        assert!(!source.contains("serverUrl"));
+        assert!(!source.contains("apiToken"));
+    }
+}
+
+tiktools_process_plugin!(SonicBoomDirectPlugin);

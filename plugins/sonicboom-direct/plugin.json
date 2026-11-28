@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 3,
+  "id": "sonicboom.direct",
+  "name": "SonicBoom Direct TTS",
+  "version": "0.1.0",
+  "publisher": "tiktools",
+  "license": "MIT",
+  "engines": { "tiktools": ">=0.3.3, <5.0.0" },
+  "categories": ["audio", "ai"],
+  "repository": "https://github.com/nglmercer/plugins-example-tiktools",
+  "description": "Local SonicBoom text-to-speech embedded directly in a TikTools process plugin.",
+  "longDescription": "Runs SonicBoom locally inside the plugin process. It does not start an HTTP server, WebSocket server, admin account, token flow, or server-side playback queue. The first prepare action downloads the verified Supertonic model into the plugin data directory; speak actions synthesize WAV files and ask TikTools to play them.\n\nUse the CLI for a fully scripted setup: install the package, run `prepare`, then run `speak`.",
+  "icon": "voice",
+  "tags": ["tts", "audio", "local", "cli"],
+  "runtime": "process",
+  "trust": "trusted",
+  "entry": "tiktools-sonicboom-direct-plugin",
+  "protocolVersion": 1,
+  "targets": ["win32", "linux"],
+  "capabilities": ["tts", "audio.play"],
+  "permissions": ["audio.output"],
+  "cliCommands": [
+    {
+      "id": "prepare",
+      "actionType": "sonicboom.direct.prepare",
+      "description": "Download and load the local SonicBoom TTS model"
+    },
+    {
+      "id": "status",
+      "actionType": "sonicboom.direct.status",
+      "description": "Show whether the local SonicBoom model is loaded"
+    },
+    {
+      "id": "speak",
+      "actionType": "sonicboom.direct.speak",
+      "description": "Synthesize text locally and ask TikTools to play it"
+    }
+  ],
+  "actionTypes": [
+    {
+      "id": "sonicboom.direct.prepare",
+      "version": 1,
+      "timeoutMs": 180000,
+      "title": { "default": "Prepare local SonicBoom TTS" },
+      "description": { "default": "Download the verified Supertonic model on first use and load it in the plugin process." },
+      "tag": "tts",
+      "requiredCapabilities": ["tts"],
+      "fields": []
+    },
+    {
+      "id": "sonicboom.direct.status",
+      "version": 1,
+      "timeoutMs": 10000,
+      "title": { "default": "Check SonicBoom direct TTS status" },
+      "tag": "tts",
+      "requiredCapabilities": ["tts"],
+      "fields": []
+    },
+    {
+      "id": "sonicboom.direct.speak",
+      "version": 1,
+      "timeoutMs": 180000,
+      "title": { "default": "Speak text locally" },
+      "description": { "default": "Synthesize text with the embedded SonicBoom engine and play the generated WAV through TikTools." },
+      "tag": "tts",
+      "requiredCapabilities": ["tts", "audio.play"],
+      "fields": [
+        {
+          "key": "text",
+          "label": { "default": "Text" },
+          "kind": "text",
+          "value": "",
+          "hint": { "default": "Template placeholders are resolved before the plugin receives the action." }
+        },
+        {
+          "key": "stripPrefix",
+          "label": { "default": "Command prefix to remove" },
+          "kind": "text",
+          "value": "",
+          "hint": { "default": "For chat commands such as !voice. Leave empty for normal text." },
+          "uiHints": { "advanced": true }
+        },
+        {
+          "key": "voice",
+          "label": { "default": "Voice" },
+          "kind": "select",
+          "value": "F1",
+          "options": [
+            { "value": "F1" },
+            { "value": "F2" },
+            { "value": "F3" },
+            { "value": "F4" },
+            { "value": "F5" },
+            { "value": "M1" },
+            { "value": "M2" },
+            { "value": "M3" },
+            { "value": "M4" },
+            { "value": "M5" }
+          ]
+        },
+        {
+          "key": "language",
+          "label": { "default": "Language" },
+          "kind": "text",
+          "value": "en",
+          "hint": { "default": "Examples: en, es, pt, fr, de, ja, ko." }
+        },
+        {
+          "key": "volume",
+          "label": { "default": "Volume" },
+          "kind": "range",
+          "value": "1",
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        },
+        {
+          "key": "overlap",
+          "label": { "default": "If speech is already playing" },
+          "kind": "select",
+          "value": "allow",
+          "options": [
+            { "value": "allow", "label": { "default": "Allow overlap" } },
+            { "value": "restart", "label": { "default": "Restart current audio" } },
+            { "value": "drop", "label": { "default": "Drop new speech" } }
+          ]
+        },
+        {
+          "key": "inferenceSteps",
+          "label": { "default": "Inference steps" },
+          "kind": "number",
+          "value": "5",
+          "min": 1,
+          "max": 50,
+          "step": 1,
+          "uiHints": { "advanced": true }
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "templateVersion": 1,
+      "id": "chat-command-tts",
+      "title": { "default": "Chat command to local speech" },
+      "description": { "default": "Speak TikTok chat messages that start with a command prefix using the embedded local SonicBoom engine." },
+      "icon": "voice",
+      "params": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "title": { "default": "Command prefix" },
+            "default": "!voice"
+          },
+          "voice": {
+            "type": "string",
+            "title": { "default": "Voice" },
+            "default": "F1"
+          },
+          "language": {
+            "type": "string",
+            "title": { "default": "Language" },
+            "default": "en"
+          }
+        },
+        "required": ["command"]
+      },
+      "actions": [
+        {
+          "name": "Speak command locally",
+          "typeId": "sonicboom.direct.speak",
+          "config": {
+            "text": "{{ event.data.comment }}",
+            "stripPrefix": "{{ params.command }}",
+            "voice": "{{ params.voice }}",
+            "language": "{{ params.language }}",
+            "volume": "1",
+            "overlap": "allow"
+          }
+        }
+      ],
+      "event": {
+        "name": "Local chat TTS command",
+        "trigger": "tiktok.chat",
+        "filters": [
+          {
+            "path": "event.data.comment",
+            "operator": "starts-with",
+            "value": "{{ params.command }}"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+[package]
+name = "tiktools-sonicboom-direct-plugin"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde_json.workspace = true
+tiktools-plugin-sdk.workspace = true
+tokio.workspace = true
+uuid = { version = "1", features = ["v4"] }
+
+# Direct embedding is the point of this package: no SonicBoom server feature,
+# no HTTP listener, no authentication, and no server-side playback queue.
+sonicboom = { git = "https://github.com/nglmercer/SonicBoom", package = "SonicBoom", rev = "e06b53f4f8c93fc28898814a3e0e4d46fb8ea2ab", default-features = false }
+
+[dev-dependencies]
+tiktools-plugin-api.workspace = true

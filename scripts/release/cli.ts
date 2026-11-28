@@ -85,7 +85,9 @@ const commands: Record<string, () => void> = {
       'install',
       '--no-install-recommends',
       '-y',
+      'g++',
       'libasound2-dev',
+      'libssl-dev',
       'pkg-config',
     ]);
   },
