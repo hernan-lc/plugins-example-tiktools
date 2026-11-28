@@ -501,6 +501,26 @@ fn build_session(path: &Path) -> Result<ort::session::Session> {
         .with_context(|| format!("could not load ONNX session {}", path.display()))
 }
 
+const SUPERTONIC_LANGUAGES: &[&str] = &[
+    "en", "ko", "ja", "zh", "es", "pt", "fr", "de", "it", "ru", "ar", "hi", "nl", "pl", "tr", "vi",
+];
+
+fn supertonic_language_tag(language: &str) -> Result<String> {
+    let base = language
+        .split(['-', '_'])
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if SUPERTONIC_LANGUAGES.contains(&base.as_str()) {
+        Ok(base)
+    } else {
+        Err(anyhow!(
+            "supertonic supports {}, not '{language}'",
+            SUPERTONIC_LANGUAGES.join(", ")
+        ))
+    }
+}
+
 fn speech_fragments(text: &str, language: &str) -> Result<(Vec<String>, String)> {
     let locale = language.parse::<SpeechLocale>().ok();
     let segmentation_locale = locale.unwrap_or(SpeechLocale::En);
@@ -628,7 +648,8 @@ fn synthesize_samples(
     let silence_samples = (f64::from(sample_rate) * INTER_CHUNK_SILENCE_SECS).ceil() as usize;
     let mut all_samples = Vec::new();
 
-    let (fragments, language_tag) = speech_fragments(text, language)?;
+    let language = supertonic_language_tag(language)?;
+    let (fragments, language_tag) = speech_fragments(text, &language)?;
     for (index, fragment) in fragments.iter().enumerate() {
         if index > 0 {
             if all_samples.len() + silence_samples > max_samples {
@@ -897,6 +918,13 @@ mod tests {
             preprocess_chunk("¿Cuántas solicitudes?", "es"),
             "<es>¿Cuántas solicitudes?</es>"
         );
+    }
+
+    #[test]
+    fn supertonic_language_validation_rejects_unknown_scripts() {
+        assert!(supertonic_language_tag("he").is_err());
+        assert_eq!(supertonic_language_tag("es-PE").unwrap(), "es");
+        assert_eq!(supertonic_language_tag("IT").unwrap(), "it");
     }
 
     #[test]
