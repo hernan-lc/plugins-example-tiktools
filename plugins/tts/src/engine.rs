@@ -502,15 +502,24 @@ fn build_session(path: &Path) -> Result<ort::session::Session> {
 }
 
 fn speech_fragments(text: &str, language: &str) -> Result<(Vec<String>, String)> {
-    let locale: SpeechLocale = language.parse().map_err(|error: String| anyhow!(error))?;
-    let mut options = SpeechOptions::new(locale);
+    let locale = language.parse::<SpeechLocale>().ok();
+    let segmentation_locale = locale.unwrap_or(SpeechLocale::En);
+    let mut options = SpeechOptions::new(segmentation_locale);
     options.max_input_chars = MAX_TEXT_CHARS;
     options.max_spans = MAX_TEXT_CHARS;
-    let reading = normalize_for_speech(text, &options)
-        .map_err(|error| anyhow!("speech normalization failed: {error}"))?;
+    let (prepared, language_tag) = if let Some(locale) = locale {
+        let reading = normalize_for_speech(text, &options)
+            .map_err(|error| anyhow!("speech normalization failed: {error}"))?;
+        (reading.text, locale.code().to_owned())
+    } else {
+        // textintel does not yet cover every language the Supertonic model
+        // supports (for example Italian and Dutch). Keep those inputs usable:
+        // skip verbalization, but retain punctuation-aware segmentation.
+        (text.to_owned(), language.to_owned())
+    };
     let fragments =
-        segmentation::split_sentences_with_options(&reading.text, &options, MAX_CHUNK_CHARS);
-    Ok((fragments, locale.code().to_owned()))
+        segmentation::split_sentences_with_options(&prepared, &options, MAX_CHUNK_CHARS);
+    Ok((fragments, language_tag))
 }
 
 fn is_emoji(character: char) -> bool {
@@ -888,6 +897,13 @@ mod tests {
             preprocess_chunk("¿Cuántas solicitudes?", "es"),
             "<es>¿Cuántas solicitudes?</es>"
         );
+    }
+
+    #[test]
+    fn speech_fragments_keep_model_languages_textintel_does_not_cover() {
+        let (fragments, language) = speech_fragments("Ciao mondo.", "it").unwrap();
+        assert_eq!(language, "it");
+        assert_eq!(fragments, vec!["Ciao mondo.".to_owned()]);
     }
 
     #[test]
