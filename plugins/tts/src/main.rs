@@ -29,6 +29,7 @@ use asr::AsrEngine;
 use engine::{SynthesisRequest, TtsEngine};
 use reverb::ReverbEngine;
 use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
 use tiktools_audio_rodio::{AudioEngine, Overlap};
 use tiktools_plugin_sdk::prelude::*;
 
@@ -146,6 +147,8 @@ impl Plugin for LocalTtsPlugin {
             Some("tts.asr-status") => self.asr_status(),
             Some("tts.asr-transcribe") => self.asr_transcribe(call.config()),
             Some("tts.reference-prepare") => self.reference_prepare(call.config()),
+            Some("tts.doctor") => self.doctor(),
+            Some("tts.quickstart") => self.quickstart(call.config()),
             Some(action) => Err(PluginError::unsupported(action)),
             None => Err(PluginError::invalid_request("action has no typeId")),
         }
@@ -379,6 +382,198 @@ impl LocalTtsPlugin {
         )
     }
 
+    fn doctor(&mut self) -> PluginResult<ActionResult> {
+        let data_dir = self.data_dir()?;
+        let model_dir = data_dir.join("models");
+        let generated_dir = data_dir.join("generated");
+        let reference_dir = data_dir.join("references");
+        let engine_state = self.engine_state()?;
+        let asr_state = self.asr_state_snapshot()?;
+        let active_provider = state_provider(&engine_state);
+        let providers = ["supertonic", reverb::PROVIDER_ID]
+            .into_iter()
+            .map(|provider| {
+                let cached = provider_models_cached(provider, &model_dir);
+                let active = active_provider == Some(provider);
+                json!({
+                    "provider": provider,
+                    "cached": cached,
+                    "active": active,
+                    "ready": active && matches!(&engine_state, EngineState::Ready(_)),
+                })
+            })
+            .collect::<Vec<_>>();
+        let asr_cached = asr::manifest::FILES.iter().all(|(path, size, _)| {
+            let path = model_dir.join("asr").join(path);
+            path.is_file()
+                && fs::metadata(&path)
+                    .map(|metadata| metadata.len() == *size)
+                    .unwrap_or(false)
+        });
+        let mut reference_files = Vec::new();
+        let mut reference_count = 0_usize;
+        let mut reference_bytes = 0_u64;
+        if let Ok(entries) = fs::read_dir(&reference_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().and_then(|value| value.to_str()) != Some("wav") {
+                    continue;
+                }
+                let bytes = entry
+                    .metadata()
+                    .map(|metadata| metadata.len())
+                    .unwrap_or_default();
+                reference_count += 1;
+                reference_bytes += bytes;
+                if reference_files.len() < 5 {
+                    reference_files.push(json!({
+                        "path": path,
+                        "bytes": bytes,
+                    }));
+                }
+            }
+        }
+        let generated_files = fs::read_dir(&generated_dir)
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .filter(|entry| entry.path().is_file())
+                    .count()
+            })
+            .unwrap_or_default();
+        let mut next_steps = Vec::new();
+        if !providers
+            .iter()
+            .any(|provider| provider["ready"].as_bool().unwrap_or(false))
+        {
+            next_steps.push("Run `tiktools plugin tts prepare --live` for Supertonic, or `tiktools plugin tts prepare --live --params '{\"provider\":\"reverb-tts\"}'` for cloning.");
+        }
+        if !matches!(&asr_state, AsrState::Ready(_)) {
+            next_steps.push("Run `tiktools plugin tts asr-prepare --live` before preparing references with ASR.");
+        }
+        if reference_count == 0 {
+            next_steps.push("Create a voice reference with `tiktools plugin tts reference-prepare` or the guided `quickstart` command.");
+        }
+        if next_steps.is_empty() {
+            next_steps.push("TTS is ready; run `tiktools plugin tts speak --live --params '{\"text\":\"hello\"}'` or pass a reverb-tts speakConfig.");
+        }
+        let ok = !matches!(&engine_state, EngineState::Failed { .. })
+            && !matches!(&asr_state, AsrState::Failed(_));
+        Ok(ActionResult::summary(if ok {
+            "TTS doctor checks completed"
+        } else {
+            "TTS doctor found preparation errors"
+        })
+        .result(json!({
+            "ok": ok,
+            "dataDir": data_dir,
+            "modelDir": model_dir,
+            "generatedDir": generated_dir,
+            "generatedFiles": generated_files,
+            "referenceDir": reference_dir,
+            "referenceCount": reference_count,
+            "referenceBytes": reference_bytes,
+            "references": reference_files,
+            "activeProvider": active_provider,
+            "providers": providers,
+            "ttsPreparation": preparation_result(&engine_state),
+            "asr": {
+                "cached": asr_cached,
+                "ready": matches!(&asr_state, AsrState::Ready(_)),
+                "model": asr::MODEL_ID,
+                "preparation": asr_preparation_result(&asr_state),
+            },
+            "nextSteps": next_steps,
+        })))
+    }
+
+    fn quickstart(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        // Prepare the reference before reserving the Reverb provider in this
+        // process: input/conversion errors then leave the provider choice free,
+        // and deterministic reference filenames keep retries idempotent.
+        self.ready_asr_engine_within(Duration::from_secs(150))
+            .map_err(|error| {
+                PluginError::other(format!(
+                "{error} Model downloads continue in the background; re-run quickstart to continue."
+            ))
+            })?;
+        let reference = self.reference_prepare(config)?;
+        let reference_result = reference.result.clone().unwrap_or(Value::Null);
+        let speak_config = quickstart_speak_config(&reference_result, config)?;
+        self.wait_for_engine(reverb::PROVIDER_ID, Duration::from_secs(150))
+            .map_err(|error| {
+                PluginError::other(format!(
+                "{error} Model downloads continue in the background; re-run quickstart to continue."
+            ))
+            })?;
+        let params_json =
+            serde_json::to_string(&Value::Object(speak_config.clone())).map_err(|error| {
+                PluginError::other(format!("could not serialize speak config: {error}"))
+            })?;
+        let command = format!(
+            "tiktools plugin tts speak --live --params {}",
+            shell_quote(&params_json)
+        );
+        if !optional_bool(config, "play").unwrap_or(true) {
+            return Ok(
+                ActionResult::summary("Voice reference prepared").result(json!({
+                    "reference": reference_result,
+                    "speakConfig": speak_config,
+                    "command": command,
+                    "synthesized": false,
+                })),
+            );
+        }
+        let call = ActionCall {
+            action: json!({
+                "typeId": "tts.speak",
+                "config": speak_config.clone(),
+            }),
+            event: Value::Null,
+        };
+        let mut speech = self.speak(&call)?;
+        let speech_result = speech.result.clone().unwrap_or(Value::Null);
+        speech.result = Some(json!({
+            "reference": reference_result,
+            "speech": speech_result,
+            "speakConfig": speak_config,
+            "command": command,
+            "synthesized": true,
+        }));
+        Ok(speech)
+    }
+
+    fn wait_for_engine(&mut self, provider: &str, timeout: Duration) -> PluginResult<LoadedEngine> {
+        self.start_preparation(provider)?;
+        let deadline = Instant::now() + timeout;
+        loop {
+            match self.engine_state()? {
+                EngineState::Ready(engine) if engine.provider_id() == provider => {
+                    return Ok(engine)
+                }
+                EngineState::Failed {
+                    provider: failed,
+                    error,
+                } if failed == provider => {
+                    return Err(PluginError::other(format!(
+                        "model preparation failed: {error}"
+                    )));
+                }
+                EngineState::Downloading { .. } | EngineState::Loading { .. }
+                    if Instant::now() < deadline =>
+                {
+                    thread::sleep(Duration::from_millis(500));
+                }
+                state => {
+                    return Err(PluginError::other(format!(
+                        "timed out waiting for speech model: {}",
+                        preparation_summary(&state)
+                    )));
+                }
+            }
+        }
+    }
+
     fn convert_audio(
         &self,
         config: &Map<String, Value>,
@@ -388,6 +583,12 @@ impl LocalTtsPlugin {
         let cleanup_download = optional_string(config, "url").is_some();
         let start = optional_f64(config, "startSeconds").unwrap_or(0.0);
         let duration = optional_f64(config, "durationSeconds");
+        let content_hash = hash_file_hex(&input).map_err(|error| {
+            if cleanup_download {
+                let _ = fs::remove_file(&input);
+            }
+            PluginError::other(format!("could not read input audio: {error}"))
+        })?;
         let converted = audioio::decode_and_resample(&input, start, duration)
             .map_err(|error| PluginError::other(format!("audio conversion failed: {error}")));
         if cleanup_download {
@@ -406,7 +607,8 @@ impl LocalTtsPlugin {
         fs::create_dir_all(&reference_dir).map_err(|error| {
             PluginError::other(format!("could not create reference directory: {error}"))
         })?;
-        let path = reference_dir.join(format!("reference-{}.wav", uuid::Uuid::new_v4().simple()));
+        let name = reference_name(&content_hash, start, duration);
+        let path = reference_dir.join(format!("reference-{name}.wav"));
         fs::write(&path, &wav).map_err(|error| {
             PluginError::other(format!("could not write reference WAV: {error}"))
         })?;
@@ -486,8 +688,12 @@ impl LocalTtsPlugin {
     }
 
     fn ready_asr_engine(&mut self) -> PluginResult<Arc<AsrEngine>> {
+        self.ready_asr_engine_within(Duration::from_secs(20))
+    }
+
+    fn ready_asr_engine_within(&mut self, timeout: Duration) -> PluginResult<Arc<AsrEngine>> {
         self.start_asr_preparation()?;
-        let deadline = Instant::now() + Duration::from_secs(20);
+        let deadline = Instant::now() + timeout;
         loop {
             match self.asr_state_snapshot()? {
                 AsrState::Ready(engine) => return Ok(engine),
@@ -724,12 +930,9 @@ fn provider_name(config: &Map<String, Value>, default: &str) -> PluginResult<Str
 
 fn provider_models_cached(provider: &str, model_dir: &Path) -> bool {
     if provider == reverb::PROVIDER_ID {
-        let model_dir = model_dir.join("reverb-tts");
-        model_dir.join("onnx/core.onnx").is_file()
-            && model_dir.join("onnx/codec_encoder.onnx").is_file()
+        reverb::models_cached_complete(&model_dir.join("reverb-tts"))
     } else {
-        model_dir.join("onnx/vector_estimator.onnx").is_file()
-            && model_dir.join("onnx/vocoder.onnx").is_file()
+        engine::models_cached_complete(model_dir)
     }
 }
 
@@ -895,6 +1098,66 @@ fn optional_string(config: &Map<String, Value>, key: &str) -> Option<String> {
         .map(ToOwned::to_owned)
 }
 
+fn hash_file_hex(path: &Path) -> std::io::Result<String> {
+    let mut file = fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut file, &mut hasher)?;
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+/// Deterministic reference name keyed by input content and trim: retries of the
+/// same conversion overwrite identical output, while replaced recordings get a
+/// new file so saved speak configurations never silently change meaning.
+fn reference_name(content_hash: &str, start: f64, duration: Option<f64>) -> String {
+    let digest =
+        Sha256::digest(format!("{content_hash}|{start}|{}", duration.unwrap_or(-1.0)).as_bytes());
+    digest[..8]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn shell_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
+}
+
+fn quickstart_speak_config(
+    reference_result: &Value,
+    config: &Map<String, Value>,
+) -> PluginResult<Map<String, Value>> {
+    let mut speak_config = reference_result
+        .get("speakConfig")
+        .and_then(Value::as_object)
+        .cloned()
+        .ok_or_else(|| PluginError::other("reference preparation did not return speakConfig"))?;
+    let text = optional_string(config, "text")
+        .unwrap_or_else(|| "Hello, this is my cloned voice test.".to_owned());
+    speak_config.insert("text".to_owned(), Value::String(text));
+    for key in ["inferenceSteps", "volume", "overlap", "seed"] {
+        if let Some(value) = config.get(key) {
+            speak_config.insert(key.to_owned(), value.clone());
+        }
+    }
+    Ok(speak_config)
+}
+
+fn optional_bool(config: &Map<String, Value>, key: &str) -> Option<bool> {
+    config.get(key).and_then(|value| match value {
+        Value::Bool(value) => Some(*value),
+        Value::String(value) => match value.as_str() {
+            "true" | "1" | "yes" => Some(true),
+            "false" | "0" | "no" => Some(false),
+            _ => None,
+        },
+        Value::Number(value) => value.as_u64().map(|value| value != 0),
+        _ => None,
+    })
+}
+
 fn optional_u64(config: &Map<String, Value>, key: &str) -> Option<u64> {
     config.get(key).and_then(|value| match value {
         Value::Number(value) => value.as_u64(),
@@ -1040,7 +1303,7 @@ mod tests {
             manifest.runtime,
             tiktools_plugin_api::manifest::PluginRuntimeKind::Process
         );
-        assert_eq!(manifest.cli_commands.len(), 9);
+        assert_eq!(manifest.cli_commands.len(), 11);
         assert_eq!(
             manifest.capability_provider("audio.play"),
             Some("tts.audio-play")
@@ -1057,6 +1320,76 @@ mod tests {
             .any(|value| value == "network.bind"));
         assert!(!source.contains("serverUrl"));
         assert!(!source.contains("apiToken"));
+    }
+
+    #[test]
+    fn quickstart_speak_config_merges_reference_and_user_overrides() {
+        let reference = json!({
+            "speakConfig": {
+                "provider": "reverb-tts",
+                "referenceAudio": "/tmp/ref.wav",
+                "referenceTranscript": "hello world",
+                "language": "en",
+            }
+        });
+        let config: Map<String, Value> = serde_json::from_value(json!({
+            "text": "custom test",
+            "inferenceSteps": 4,
+        }))
+        .unwrap();
+        let merged = quickstart_speak_config(&reference, &config).unwrap();
+        assert_eq!(merged["text"], "custom test");
+        assert_eq!(merged["inferenceSteps"], 4);
+        assert_eq!(merged["referenceAudio"], "/tmp/ref.wav");
+        assert_eq!(merged["provider"], "reverb-tts");
+    }
+
+    #[test]
+    fn quickstart_speak_config_defaults_text_when_empty() {
+        let reference = json!({"speakConfig": {"provider": "reverb-tts"}});
+        let config = Map::new();
+        let merged = quickstart_speak_config(&reference, &config).unwrap();
+        assert_eq!(merged["text"], "Hello, this is my cloned voice test.");
+    }
+
+    #[test]
+    fn quickstart_speak_config_errors_without_speak_config() {
+        let err = quickstart_speak_config(&json!({}), &Map::new()).unwrap_err();
+        assert!(err.to_string().contains("speakConfig"));
+    }
+
+    #[test]
+    fn reference_name_is_stable_for_same_content_and_trim() {
+        assert_eq!(
+            reference_name("abc", 1.0, Some(6.0)),
+            reference_name("abc", 1.0, Some(6.0))
+        );
+    }
+
+    #[test]
+    fn reference_name_changes_with_content_or_trim() {
+        let base = reference_name("abc", 0.0, Some(6.0));
+        assert_ne!(base, reference_name("def", 0.0, Some(6.0)));
+        assert_ne!(base, reference_name("abc", 1.0, Some(6.0)));
+        assert_ne!(base, reference_name("abc", 0.0, None));
+    }
+
+    #[test]
+    fn shell_quote_escapes_apostrophes_for_bash() {
+        assert_eq!(shell_quote("hello"), "'hello'");
+        assert_eq!(shell_quote("don't stop"), "'don'\\''t stop'");
+    }
+
+    #[test]
+    fn optional_bool_parses_bool_string_and_number() {
+        let config: Map<String, Value> = serde_json::from_value(json!({
+            "a": true, "b": "false", "c": 1,
+        }))
+        .unwrap();
+        assert_eq!(optional_bool(&config, "a"), Some(true));
+        assert_eq!(optional_bool(&config, "b"), Some(false));
+        assert_eq!(optional_bool(&config, "c"), Some(true));
+        assert_eq!(optional_bool(&config, "missing"), None);
     }
 }
 

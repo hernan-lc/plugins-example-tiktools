@@ -88,6 +88,16 @@
       "id": "reference-prepare",
       "actionType": "tts.reference-prepare",
       "description": "Download/convert audio and transcribe it as a Reverb-TTS voice reference"
+    },
+    {
+      "id": "doctor",
+      "actionType": "tts.doctor",
+      "description": "Check TTS/ASR model readiness, references, and next steps"
+    },
+    {
+      "id": "quickstart",
+      "actionType": "tts.quickstart",
+      "description": "Prepare a voice reference end-to-end and synthesize a first cloned-voice sample"
     }
   ],
   "actionTypes": [
@@ -642,6 +652,135 @@
           "value": "",
           "hint": {
             "default": "Optional ASR language hint such as es or en."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tts.doctor",
+      "version": 1,
+      "timeoutMs": 10000,
+      "title": {
+        "default": "TTS doctor"
+      },
+      "description": {
+        "default": "Report provider/ASR readiness, cached models, available references, and suggested next steps."
+      },
+      "tag": "tts",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": []
+    },
+    {
+      "id": "tts.quickstart",
+      "version": 1,
+      "timeoutMs": 180000,
+      "title": {
+        "default": "Voice quickstart"
+      },
+      "description": {
+        "default": "Prepare ASR if needed, convert/transcribe a reference, load Reverb-TTS, and synthesize a first cloned-voice sample. Returns ready-to-copy speak parameters. First runs may time out while large models download in the background; re-run the command to continue."
+      },
+      "tag": "tts",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": [
+        {
+          "key": "url",
+          "label": {
+            "default": "Direct audio URL"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "HTTP(S) direct media URL. Use either url or path."
+          }
+        },
+        {
+          "key": "path",
+          "label": {
+            "default": "Local audio path"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Use either path or url."
+          }
+        },
+        {
+          "key": "startSeconds",
+          "label": {
+            "default": "Start seconds"
+          },
+          "kind": "number",
+          "value": "0",
+          "hint": {
+            "default": "Optional trim start in seconds."
+          }
+        },
+        {
+          "key": "durationSeconds",
+          "label": {
+            "default": "Duration seconds"
+          },
+          "kind": "number",
+          "value": "",
+          "hint": {
+            "default": "Optional trim duration; references must end at 2-30 seconds."
+          }
+        },
+        {
+          "key": "language",
+          "label": {
+            "default": "Language hint"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Optional ASR language hint such as es or en."
+          }
+        },
+        {
+          "key": "text",
+          "label": {
+            "default": "Test text"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Text spoken with the cloned voice; a default English sample is used when empty."
+          }
+        },
+        {
+          "key": "inferenceSteps",
+          "label": {
+            "default": "Inference steps"
+          },
+          "kind": "number",
+          "value": "2",
+          "hint": {
+            "default": "Reverb-TTS quality/speed tradeoff (2-8)."
+          }
+        },
+        {
+          "key": "play",
+          "label": {
+            "default": "Play test audio"
+          },
+          "kind": "select",
+          "value": "true",
+          "options": [
+            {
+              "value": "true"
+            },
+            {
+              "value": "false"
+            }
+          ],
+          "hint": {
+            "default": "When true, synthesize and play a first sample after preparing the reference."
           }
         }
       ]

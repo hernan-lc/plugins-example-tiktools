@@ -115,6 +115,31 @@ ready-to-copy `speakConfig`. The modular actions are also available:
 to media bytes; webpage URLs that require a separate extractor are outside the
 plugin's scope. Reverb reference input remains WAV-only after conversion.
 
+## Quickstart and doctor
+
+`quickstart` chains the whole setup in one action: it prepares the ASR model
+when needed, converts and transcribes the reference, loads Reverb-TTS, and
+synthesizes a first cloned-voice sample. It returns the ready-to-copy
+`speakConfig` plus an example `speak` command:
+
+```bash
+tiktools plugin tts quickstart --live --params '{"path":"/tmp/voice.mp3","durationSeconds":6,"language":"en","text":"Hello, this is my cloned voice."}'
+```
+
+Pass `"play": false` to prepare everything without synthesizing the test
+sample. The first run can take several minutes because it downloads both the
+ASR and Reverb-TTS models. Action calls time out after three minutes, but the
+downloads continue in the background: re-run the same `quickstart` command
+until it completes. Later runs reuse the verified cache.
+
+`doctor` reports, in one JSON document: the data/model/generated/references
+directories, cached state of both TTS providers and the ASR model, the active
+provider, available reference WAVs, and suggested next steps:
+
+```bash
+tiktools plugin tts doctor --live
+```
+
 ## Scope
 
 Text normalization and sentence segmentation use the `textintel` library, while
