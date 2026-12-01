@@ -93,6 +93,22 @@ fn trusted_manifest() -> Result<HashMap<&'static str, ManifestEntry>> {
     Ok(trusted)
 }
 
+pub(crate) fn models_cached_complete(model_dir: &Path) -> bool {
+    let Ok(trusted) = trusted_manifest() else {
+        return false;
+    };
+    MODEL_FILES.iter().all(|file| {
+        let path = model_dir.join(file);
+        let Some(expected) = trusted.get(*file) else {
+            return false;
+        };
+        path.is_file()
+            && fs::metadata(&path)
+                .map(|metadata| metadata.len() == expected.size)
+                .unwrap_or(false)
+    })
+}
+
 fn hex_digest(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);

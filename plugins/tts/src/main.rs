@@ -487,7 +487,17 @@ impl LocalTtsPlugin {
     }
 
     fn quickstart(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        // Start the large Reverb download before anything else: it overlaps the
+        // ASR preparation, and retries while models download never create a
+        // duplicate reference because conversion only runs after both are ready.
+        self.start_preparation(reverb::PROVIDER_ID)?;
         self.ready_asr_engine_within(Duration::from_secs(150))
+            .map_err(|error| {
+                PluginError::other(format!(
+                "{error} Model downloads continue in the background; re-run quickstart to continue."
+            ))
+            })?;
+        self.wait_for_engine(reverb::PROVIDER_ID, Duration::from_secs(150))
             .map_err(|error| {
                 PluginError::other(format!(
                 "{error} Model downloads continue in the background; re-run quickstart to continue."
@@ -496,17 +506,14 @@ impl LocalTtsPlugin {
         let reference = self.reference_prepare(config)?;
         let reference_result = reference.result.clone().unwrap_or(Value::Null);
         let speak_config = quickstart_speak_config(&reference_result, config)?;
-        self.wait_for_engine(reverb::PROVIDER_ID, Duration::from_secs(150))
-            .map_err(|error| {
-                PluginError::other(format!(
-                "{error} Model downloads continue in the background; re-run quickstart to continue."
-            ))
-            })?;
         let params_json =
             serde_json::to_string(&Value::Object(speak_config.clone())).map_err(|error| {
                 PluginError::other(format!("could not serialize speak config: {error}"))
             })?;
-        let command = format!("tiktools plugin tts speak --live --params '{params_json}'");
+        let command = format!(
+            "tiktools plugin tts speak --live --params {}",
+            shell_quote(&params_json)
+        );
         if !optional_bool(config, "play").unwrap_or(true) {
             return Ok(
                 ActionResult::summary("Voice reference prepared").result(json!({
@@ -916,12 +923,9 @@ fn provider_name(config: &Map<String, Value>, default: &str) -> PluginResult<Str
 
 fn provider_models_cached(provider: &str, model_dir: &Path) -> bool {
     if provider == reverb::PROVIDER_ID {
-        let model_dir = model_dir.join("reverb-tts");
-        model_dir.join("onnx/core.onnx").is_file()
-            && model_dir.join("onnx/codec_encoder.onnx").is_file()
+        reverb::models_cached_complete(&model_dir.join("reverb-tts"))
     } else {
-        model_dir.join("onnx/vector_estimator.onnx").is_file()
-            && model_dir.join("onnx/vocoder.onnx").is_file()
+        engine::models_cached_complete(model_dir)
     }
 }
 
@@ -1085,6 +1089,10 @@ fn optional_string(config: &Map<String, Value>, key: &str) -> Option<String> {
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(ToOwned::to_owned)
+}
+
+fn shell_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
 }
 
 fn quickstart_speak_config(
@@ -1318,6 +1326,12 @@ mod tests {
     fn quickstart_speak_config_errors_without_speak_config() {
         let err = quickstart_speak_config(&json!({}), &Map::new()).unwrap_err();
         assert!(err.to_string().contains("speakConfig"));
+    }
+
+    #[test]
+    fn shell_quote_escapes_apostrophes_for_bash() {
+        assert_eq!(shell_quote("hello"), "'hello'");
+        assert_eq!(shell_quote("don't stop"), "'don'\\''t stop'");
     }
 
     #[test]

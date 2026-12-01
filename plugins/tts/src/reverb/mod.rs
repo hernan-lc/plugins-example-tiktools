@@ -113,6 +113,16 @@ fn manifest() -> [(&'static str, &'static str, &'static str, ManifestEntry); 7] 
     ]
 }
 
+pub fn models_cached_complete(model_dir: &Path) -> bool {
+    manifest().iter().all(|(path, _, _, expected)| {
+        let path = model_dir.join(path);
+        path.is_file()
+            && std::fs::metadata(&path)
+                .map(|metadata| metadata.len() == expected.size)
+                .unwrap_or(false)
+    })
+}
+
 pub fn ensure_models<F>(model_dir: &Path, on_progress: F) -> Result<()>
 where
     F: Fn(f32),
