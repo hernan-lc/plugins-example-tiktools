@@ -131,6 +131,39 @@ release. Inputs: `tag` (required, must not exist), optional `name`, `plugins`
 (for example `sonicboom,sonora`; empty builds all), `tiktools_ref` (defaults to
 the rev pinned in `Cargo.toml`), `prerelease` and `draft`.
 
+### Versioning model
+
+The git tag (`v0.0.3`) is only a container: the real version of each plugin is
+the one in its `plugin.json`, embedded in the artifact name
+(`<plugin-id>-<version>-<target>.plugin`). When a plugin changes, bump its
+`plugin.json` version and run the workflow again; unchanged plugins keep their
+versioned artifacts alongside the new ones. TikTools merges every release of
+the repository, orders them per plugin by semver and installs the newest by
+default — earlier versions stay installable from the plugin's version list, and
+deleting an old tag does not break anything. Marking the GitHub release as a
+pre-release puts its plugins in the `beta` channel instead of `stable`.
+
+### Installing from GitHub
+
+Users never need to visit the Releases page. In TikTools: **Plugins → Explore**,
+type the repository (`owner/repo`, a `github.com` URL or `github:owner/repo`)
+in the same search box used for the catalog, and the plugins published here
+appear as normal installable rows. Only plugins with an artifact for the user's
+platform are listed; declarative plugins install everywhere. Downloads are
+verified against `SHA256SUMS.txt` automatically.
+
+### Publishing your own plugins
+
+This repository is also the reference layout for third-party distribution:
+
+1. Fork it or copy `.github/workflows/release.yml` and the `plugins/` layout
+   into your own repository; each plugin needs a valid `plugin.json`
+   (schema version 3) with a unique id.
+2. Bump the plugin version, then run the workflow with a new tag.
+3. Share the repository name — users install straight from the Explore search
+   with `you/your-repo`. No registry account, server or manual file sharing
+   needed; keep the repository public so unauthenticated installs work.
+
 ## SonicBoom health strategy
 
 `plugins/sonicboom/plugin.json` keeps `"strategy": "sonicboom"` so it still
