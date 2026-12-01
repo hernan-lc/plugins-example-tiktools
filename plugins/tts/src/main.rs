@@ -583,6 +583,12 @@ impl LocalTtsPlugin {
         let cleanup_download = optional_string(config, "url").is_some();
         let start = optional_f64(config, "startSeconds").unwrap_or(0.0);
         let duration = optional_f64(config, "durationSeconds");
+        let content_hash = hash_file_hex(&input).map_err(|error| {
+            if cleanup_download {
+                let _ = fs::remove_file(&input);
+            }
+            PluginError::other(format!("could not read input audio: {error}"))
+        })?;
         let converted = audioio::decode_and_resample(&input, start, duration)
             .map_err(|error| PluginError::other(format!("audio conversion failed: {error}")));
         if cleanup_download {
@@ -601,18 +607,7 @@ impl LocalTtsPlugin {
         fs::create_dir_all(&reference_dir).map_err(|error| {
             PluginError::other(format!("could not create reference directory: {error}"))
         })?;
-        let identity = format!(
-            "{}|{}|{}|{}",
-            optional_string(config, "path").unwrap_or_default(),
-            optional_string(config, "url").unwrap_or_default(),
-            start,
-            duration.unwrap_or(-1.0)
-        );
-        let digest = Sha256::digest(identity.as_bytes());
-        let name = digest[..8]
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>();
+        let name = reference_name(&content_hash, start, duration);
         let path = reference_dir.join(format!("reference-{name}.wav"));
         fs::write(&path, &wav).map_err(|error| {
             PluginError::other(format!("could not write reference WAV: {error}"))
@@ -1103,6 +1098,29 @@ fn optional_string(config: &Map<String, Value>, key: &str) -> Option<String> {
         .map(ToOwned::to_owned)
 }
 
+fn hash_file_hex(path: &Path) -> std::io::Result<String> {
+    let mut file = fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut file, &mut hasher)?;
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+/// Deterministic reference name keyed by input content and trim: retries of the
+/// same conversion overwrite identical output, while replaced recordings get a
+/// new file so saved speak configurations never silently change meaning.
+fn reference_name(content_hash: &str, start: f64, duration: Option<f64>) -> String {
+    let digest =
+        Sha256::digest(format!("{content_hash}|{start}|{}", duration.unwrap_or(-1.0)).as_bytes());
+    digest[..8]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
 fn shell_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
 }
@@ -1338,6 +1356,22 @@ mod tests {
     fn quickstart_speak_config_errors_without_speak_config() {
         let err = quickstart_speak_config(&json!({}), &Map::new()).unwrap_err();
         assert!(err.to_string().contains("speakConfig"));
+    }
+
+    #[test]
+    fn reference_name_is_stable_for_same_content_and_trim() {
+        assert_eq!(
+            reference_name("abc", 1.0, Some(6.0)),
+            reference_name("abc", 1.0, Some(6.0))
+        );
+    }
+
+    #[test]
+    fn reference_name_changes_with_content_or_trim() {
+        let base = reference_name("abc", 0.0, Some(6.0));
+        assert_ne!(base, reference_name("def", 0.0, Some(6.0)));
+        assert_ne!(base, reference_name("abc", 1.0, Some(6.0)));
+        assert_ne!(base, reference_name("abc", 0.0, None));
     }
 
     #[test]
