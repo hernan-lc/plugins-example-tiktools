@@ -29,6 +29,7 @@ use asr::AsrEngine;
 use engine::{SynthesisRequest, TtsEngine};
 use reverb::ReverbEngine;
 use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
 use tiktools_audio_rodio::{AudioEngine, Overlap};
 use tiktools_plugin_sdk::prelude::*;
 
@@ -487,17 +488,10 @@ impl LocalTtsPlugin {
     }
 
     fn quickstart(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
-        // Start the large Reverb download before anything else: it overlaps the
-        // ASR preparation, and retries while models download never create a
-        // duplicate reference because conversion only runs after both are ready.
-        self.start_preparation(reverb::PROVIDER_ID)?;
+        // Prepare the reference before reserving the Reverb provider in this
+        // process: input/conversion errors then leave the provider choice free,
+        // and deterministic reference filenames keep retries idempotent.
         self.ready_asr_engine_within(Duration::from_secs(150))
-            .map_err(|error| {
-                PluginError::other(format!(
-                "{error} Model downloads continue in the background; re-run quickstart to continue."
-            ))
-            })?;
-        self.wait_for_engine(reverb::PROVIDER_ID, Duration::from_secs(150))
             .map_err(|error| {
                 PluginError::other(format!(
                 "{error} Model downloads continue in the background; re-run quickstart to continue."
@@ -506,6 +500,12 @@ impl LocalTtsPlugin {
         let reference = self.reference_prepare(config)?;
         let reference_result = reference.result.clone().unwrap_or(Value::Null);
         let speak_config = quickstart_speak_config(&reference_result, config)?;
+        self.wait_for_engine(reverb::PROVIDER_ID, Duration::from_secs(150))
+            .map_err(|error| {
+                PluginError::other(format!(
+                "{error} Model downloads continue in the background; re-run quickstart to continue."
+            ))
+            })?;
         let params_json =
             serde_json::to_string(&Value::Object(speak_config.clone())).map_err(|error| {
                 PluginError::other(format!("could not serialize speak config: {error}"))
@@ -601,7 +601,19 @@ impl LocalTtsPlugin {
         fs::create_dir_all(&reference_dir).map_err(|error| {
             PluginError::other(format!("could not create reference directory: {error}"))
         })?;
-        let path = reference_dir.join(format!("reference-{}.wav", uuid::Uuid::new_v4().simple()));
+        let identity = format!(
+            "{}|{}|{}|{}",
+            optional_string(config, "path").unwrap_or_default(),
+            optional_string(config, "url").unwrap_or_default(),
+            start,
+            duration.unwrap_or(-1.0)
+        );
+        let digest = Sha256::digest(identity.as_bytes());
+        let name = digest[..8]
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+        let path = reference_dir.join(format!("reference-{name}.wav"));
         fs::write(&path, &wav).map_err(|error| {
             PluginError::other(format!("could not write reference WAV: {error}"))
         })?;
