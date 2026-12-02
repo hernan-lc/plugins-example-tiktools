@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { t, type Locale } from '../i18n/index.ts';
-import { icon } from '../icons.ts';
+import { icon } from '@tiktools/plugin-ui/icons';
 import type { useTts } from '../use-tts.ts';
 
 const pauseIcon = icon('pause');

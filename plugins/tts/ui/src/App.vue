@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { t, toLocale, type Locale } from './i18n/index.ts';
-import { startTour, type TourStep } from './tour.ts';
-import { icon } from './icons.ts';
+import { startTour, type TourStep } from '@tiktools/plugin-ui/tour';
+import { icon } from '@tiktools/plugin-ui/icons';
 import { useTts } from './use-tts.ts';
 import EngineCard from './components/EngineCard.vue';
 import TesterCard from './components/TesterCard.vue';

@@ -21,7 +21,7 @@ if (!app) throw new Error('TikTools checkout not found; set TIKTOOLS_APP_DIR to 
 const source = join(app, 'packages', 'plugin-ui');
 const target = join(root, 'vendor', 'tiktools-plugin-ui');
 const pkg = JSON.parse(await readFile(join(source, 'package.json'), 'utf8')) as { version: string };
-for (const file of ['package.json', 'README.md', 'src/broker.ts', 'src/kit.css']) {
+for (const file of ['package.json', 'README.md', 'src/broker.ts', 'src/kit.css', 'src/tour.ts', 'src/icons.ts']) {
   await cp(join(source, file), join(target, file));
 }
 console.log(`Vendored @tiktools/plugin-ui ${pkg.version} from ${source}`);
