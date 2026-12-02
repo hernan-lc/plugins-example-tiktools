@@ -1327,16 +1327,22 @@ mod tests {
 
     #[test]
     fn event_templates_render_before_speech_config_is_read() {
-        let mut value = json!({"text":"{{ event.data.comment }}","voice":"F1"});
-        render_templates(&mut value, &json!({"data":{"comment":"!voice hola"}}));
+        let mut value = json!({"text":"{{ event.intel.comment.tts.text }}","voice":"F1"});
+        render_templates(
+            &mut value,
+            &json!({"intel":{"comment":{"tts":{"text":"!voice hola"}}}}),
+        );
         assert_eq!(value["text"], "!voice hola");
         assert_eq!(value["voice"], "F1");
     }
 
     #[test]
     fn event_template_truncation_never_splits_unicode() {
-        let mut value = json!({"text":"{{ event.data.comment }}"});
-        render_templates(&mut value, &json!({"data":{"comment":"é".repeat(5000)}}));
+        let mut value = json!({"text":"{{ event.intel.comment.tts.text }}"});
+        render_templates(
+            &mut value,
+            &json!({"intel":{"comment":{"tts":{"text":"é".repeat(5000)}}}}),
+        );
         let text = value["text"].as_str().unwrap();
         assert!(text.len() <= 8 * 1024);
     }

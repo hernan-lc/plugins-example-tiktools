@@ -1,175 +1,107 @@
-# TextIntel process plugin (reference event processor)
+# Text Intelligence
 
-A reference pre-filter event processor: it enriches `tiktok.chat` events with
-structured text analysis (language, normalization, composition, Unicode,
-obfuscation, spam, rebus, spoken/TTS views, nickname phonetics) before
-automation filters run. Raw event fields are never modified; derived data is
-returned as constrained annotations the host merges under `event.intel`.
+Text Intelligence is a **pure evidence extractor** for TikTools chat events.
+It analyzes comments and viewer names locally with the upstream `textintel`
+engine and returns structured evidence under `event.intel`.
 
-This plugin is the first implementation of the generic processor extension
-point, not a special case: any plugin can declare `processorTypes`, require
-the `events.enrich` capability, and implement `Plugin::enrich`.
+It is deliberately **not** a moderation engine:
 
-## Layout
+- it does not block messages;
+- it does not own spam or bad-word policy;
+- it does not mute TTS by itself;
+- it never mutates raw event fields.
 
-- `plugin.json` — manifest with `processorTypes` and a host-rendered settings
-  schema (the host's `SchemaForm` renders it; no plugin UI ships here).
-- `src/main.rs` — thin process adapter delegating to the library processor.
-- `src/processor.rs` — engine orchestration: `TextIntelProcessor` owns the
-  lazy engine plus generation-scoped analysis caches keyed by full input text.
-- `src/mapping.rs` — output rendering: fingerprints become annotations and
-  the canonical text views (spoken selection, skip policies, nested
-  pronunciation evidence).
-- `src/moderation.rs` — chat moderation: configured-term matching over the
-  fingerprint views plus the plugin-owned verdict automations filter on.
-- `src/settings.rs` — lenient serde settings with per-field fallbacks.
-- `src/cache.rs` — the generic FIFO-bounded cache.
-- `benches/processor_latency.rs` — dependency-free latency harness driving
-  the same processor path the host invokes.
+Moderation decisions belong to TikTools host rules (`core.decision`) or to a
+future decision-stage plugin/agent using the typed decision contract. The host
+is the only enforcement boundary.
 
-## Engine
+## Pipeline
 
-`textintel` is pinned to a reviewed upstream revision with the
-`production-local-lite` features: fully offline, no network providers. Engine
-modes:
-
-- `production-local-lite` (default) — the graceful local preset
-  (`TextIntelligence::production_local()`). Lite is the default because the
-  latency bench shows `default` mode hitting ~870ms on long repetitive input
-  while lite stays near 10ms cold; both stay under ~25ms cold on typical chat.
-- `default` — `TextIntelligence::default()`.
-- `production-local` — same graceful preset call. This build does not compile
-  the heavy transformer/espeak/ANN features, so unavailable pieces degrade
-  and are reported by diagnostics instead of failing.
-
-## Settings delivery
-
-The host loads `settings.json` and attaches it to every
-`EventEnrichmentRequest.settings`, so settings apply without file access from
-any runtime and take effect on the next event. Unknown settings are ignored;
-malformed values fall back per field.
-
-## Chat moderation
-
-Every analyzed comment carries a plugin-owned verdict (stable shape; the
-host keeps it under the provider namespace, so the stable `IntelComment`
-contract is untouched):
-
-```json
-{
-  "blocked": true,
-  "spam": false,
-  "spamScore": 0.12,
-  "badWords": true,
-  "matches": [{"term": "badword", "view": "leet"}],
-  "reasons": ["bad-word"]
-}
+```text
+chat event
+  → TextIntel evidence processor
+  → event.intel evidence merge
+  → host core.decision rules / decision processors
+  → central enforcement for feed, automation, TTS and points
 ```
 
-Automations filter on `event.intel.providers.textintel.comment.moderation.blocked`
-(`is-true`). Both filters are opt-in and default off, so existing
-installations never start blocking messages on upgrade.
+Evidence processors run in parallel over the original event. Decision-stage
+processors run after evidence has merged and may only propose a typed decision.
 
-### Spam moderation
+## Evidence exposed
 
-`spam` calculates evidence; `filterSpam` decides whether that evidence
-blocks. `detected` in the stable spam evidence follows the same threshold.
+Stable, provider-neutral fields are promoted under `event.intel` when valid:
 
-```json
-{
-  "spam": true,
-  "filterSpam": true,
-  "spamThreshold": 0.75
-}
+- `event.intel.comment.normalized`, `nfc`, `nfkc`, `casefolded`
+- `event.intel.comment.language`
+- `event.intel.comment.composition`
+- `event.intel.comment.unicode`
+- `event.intel.comment.obfuscation`
+- `event.intel.comment.spam.score`
+- `event.intel.comment.rebus`
+- `event.intel.comment.tts`
+- `event.intel.user.nickname.tts`
+
+Provider-native detail remains under:
+
+```text
+event.intel.providers.textintel
 ```
 
-### Bad words
+Depending on the input this can include calibrated spam labels/features,
+entities, transformations, transliterations, lexicon coverage, diagnostics and
+spoken candidates. These fields are evidence inputs for rules, not verdicts.
 
-```json
-{
-  "filterBadWords": true,
-  "badWords": ["scam", "badword", "spam phrase"]
-}
-```
+## Using evidence in a host decision
 
-Matching runs over TextIntel's normalized and anti-obfuscation views, not
-just the raw text: `BADWORD` matches through `casefold`, full-width text
-through `nfkc`, `b4dw0rd` through `leet`, `baaaadword` through
-`repetition_collapsed`, confusable spellings through the confusable
-skeleton, combined obfuscation through the full `normalized` pipeline, and
-decoded text through strong `rebus` candidates. Each term reports the first
-(least transformed) view that reveals it.
-
-Single-word terms require word boundaries, so `ass` never matches `class`;
-phrases match as contiguous spans. The list is sanitized (trimmed,
-deduplicated, capped at 500 terms of 128 characters) and never logged.
-
-### TTS
-
-```json
-{
-  "muteBlockedTts": true
-}
-```
-
-Blocked chat emits an explicit non-speakable policy view instead of spoken
-text:
-
-```json
-{
-  "text": "",
-  "source": "policy",
-  "speak": false,
-  "reason": "moderation-blocked"
-}
-```
-
-The policy is emitted even with `ttsCandidate` disabled: omitting the view
-would let TTS consumers fall back to the raw blocked comment. Set
-`muteBlockedTts` to `false` to keep regular TTS for blocked messages.
-
-### Points
-
-The processor is intentionally side-effect free: it never touches viewer
-points. Deductions are automation work over the existing executable action:
+Create an ordinary automation event rule, filter on evidence, and attach the
+built-in `core.decision` action. Example intent:
 
 ```text
 trigger: tiktok.chat
-filter:  event.intel.providers.textintel.comment.moderation.blocked is true
-action:  core.points
-  uniqueId: {{ event.user.uniqueId }}
-  delta: -10
+filter:  event.intel.comment.spam.score >= 0.8
+action:  core.decision {
+  action: suppress,
+  targets: feed,tts,automation,points,
+  reason: high-spam-score
+}
 ```
 
-The penalty amount is user-configured per rule (any finite non-zero
-number); the points service clamps totals at zero. Create the rule from the
-CLI:
+`core.decision` never executes as a normal action. TikTools evaluates it as a
+control-plane decision and applies it centrally. Use automation dry-run/sample
+events to inspect the resulting `event.intel.decisions`.
 
-```sh
-tiktools automation moderation-penalty --points -10
+## Settings
+
+The settings schema controls extraction only:
+
+- which channels are analyzed;
+- Unicode/language/rebus/obfuscation/spam extraction;
+- spoken-candidate selection and emoji treatment;
+- engine mode and input/cache bounds.
+
+There are intentionally no `filterSpam`, `spamThreshold`, `filterBadWords`,
+`badWords`, or `muteBlockedTts` settings. Those were policy decisions and have
+been removed in favor of host-owned rules.
+
+## Failure semantics
+
+Processor failure, timeout, overload or invalid output fails open for the raw
+event and marks processing as degraded where applicable. Missing evidence is
+not evidence of a clean message. If evidence processing degrades before a
+decision exists, the host records an explicit degraded decision state rather
+than treating the message as allowed.
+
+## Development
+
+Build and test against a local TikTools checkout containing the decision
+contract:
+
+```bash
+cargo test --manifest-path plugins/textintel/Cargo.toml --lib \
+  --config 'patch."https://github.com/nglmercer/TikTools-app".tiktools-plugin-sdk.path="/path/to/TikTools/crates/tiktools-plugin-sdk"' \
+  --config 'patch."https://github.com/nglmercer/TikTools-app".tiktools-plugin-api.path="/path/to/TikTools/crates/tiktools-plugin-api"'
 ```
 
-which stores the `core.points` action plus the `tiktok.chat` event wired to
-it. Blocked messages stay available as raw live events; `moderation.blocked`
-is the decision signal for downstream consumers (TTS, automations, rewards).
-
-## Concurrency note
-
-Each plugin instance is served by a single host worker thread with a bounded
-queue, and sibling processors share it: one slow call delays the rest. Keep
-this process fast and never combine slow model preparation with enrichment
-here; measure with the bench before raising `timeoutMs`.
-
-## Build, test, bench
-
-```sh
-cargo test --manifest-path plugins/textintel/Cargo.toml --locked
-cargo bench -p tiktools-textintel-plugin --bench processor_latency
-```
-
-Install by packaging `plugin.json` with the `tiktools-textintel` binary as
-the `entry` executable. Run the tests above from this plugin repository root.
-In the **TikTools checkout**, `bun scripts/task.ts plugins --plugin textintel`
-builds an archive in TikTools' `dist/plugins/` for import in Plugins.
-`bun run start` there also builds and stages it for development when this
-repository is a sibling or selected through `TIKTOOLS_PLUGINS_REPO`.
+The upstream `textintel` revision is pinned deliberately in `Cargo.toml`.
+Review upstream diffs and repeat latency measurements before bumping it.

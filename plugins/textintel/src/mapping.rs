@@ -10,12 +10,11 @@ use tiktools_plugin_api::{compose_text, strip_emoji};
 
 use tiktools_plugin_sdk::{TextPronunciation, TextView};
 
-use crate::moderation;
 use crate::settings::{EmojiMode, TextIntelSettings};
 
 /// Version of this stable mapping. Bumped deliberately when the emitted
 /// `intel` shape changes incompatibly.
-pub const INTEL_SCHEMA_VERSION: u32 = 2;
+pub const INTEL_SCHEMA_VERSION: u32 = 3;
 const MAX_LANGUAGE_CANDIDATES: usize = 3;
 const MAX_OBFUSCATION_FLAGS: usize = 8;
 const MAX_SPAM_REASONS: usize = 4;
@@ -90,38 +89,44 @@ pub fn comment_annotation(
     if settings.obfuscation {
         comment["obfuscation"] = obfuscation_value(fingerprint);
     }
-    let spam_evidence = settings.spam.then(|| spam_parts(fingerprint));
-    if let Some((score, reasons)) = &spam_evidence {
-        comment["spam"] = spam_value(*score, reasons, settings);
+    if settings.spam {
+        comment["spam"] = spam_value(fingerprint);
     }
     if settings.rebus {
         if let Some(rebus) = rebus_value(fingerprint, settings) {
             comment["rebus"] = rebus;
         }
     }
-    // Term matching is skipped entirely with the default empty list, so the
-    // moderation verdict costs nothing for existing installations.
-    let term_matches = if settings.bad_words.is_empty() {
-        Vec::new()
-    } else {
-        moderation::match_terms(fingerprint, &settings.bad_words)
-    };
-    let verdict = moderation::moderation_value(
-        settings.filter_spam,
-        settings.spam_threshold,
-        spam_evidence.as_ref().map(|(score, _)| *score),
-        settings.filter_bad_words,
-        &term_matches,
-    );
-    let blocked = verdict.get("blocked").and_then(Value::as_bool) == Some(true);
-    comment["moderation"] = verdict;
-    if blocked && settings.mute_blocked_tts {
-        // Explicit skip policy, never an omitted view: downstream TTS falls
-        // back to raw text when no view exists, so blocked messages must
-        // carry `speak: false` even with `ttsCandidate` disabled.
-        comment["tts"] =
-            json!({"text": "", "source": "policy", "speak": false, "reason": "moderation-blocked"});
-    } else if settings.tts_candidate {
+    // Provider-native extraction detail. Stable canonicalization drops these
+    // keys, while `intel.providers.textintel` preserves them for advanced
+    // manual rules. They remain evidence, never a decision.
+    if !fingerprint.entities.is_empty() {
+        comment["entities"] = serde_json::to_value(&fingerprint.entities).unwrap_or(Value::Null);
+    }
+    if !fingerprint.transformations.is_empty() {
+        comment["transformations"] =
+            serde_json::to_value(&fingerprint.transformations).unwrap_or(Value::Null);
+    }
+    let transliterations = fingerprint
+        .normalization_views
+        .iter()
+        .filter(|(name, _)| name.starts_with("transliteration:"))
+        .take(8)
+        .map(|(name, text)| {
+            json!({
+                "view": truncate_str(name, 64),
+                "text": truncate_str(text, settings.max_input_chars),
+                "confidence": clamp01(fingerprint.transliteration_confidence.get(name).copied().unwrap_or(1.0)),
+            })
+        })
+        .collect::<Vec<_>>();
+    if !transliterations.is_empty() {
+        comment["transliterations"] = Value::Array(transliterations);
+    }
+    if fingerprint.lexicon_coverage.is_finite() && fingerprint.lexicon_coverage > 0.0 {
+        comment["lexiconCoverage"] = json!(clamp01(fingerprint.lexicon_coverage));
+    }
+    if settings.tts_candidate {
         comment["tts"] = tts_value(fingerprint, raw, &composition.emoji_only, settings);
     }
     comment
@@ -224,29 +229,18 @@ fn obfuscation_value(fingerprint: &MessageFingerprint) -> Value {
     })
 }
 
-/// Spam score plus bounded reasons, shared by the stable `spam` evidence
-/// and the moderation verdict so the predictor runs once per message.
-fn spam_parts(fingerprint: &MessageFingerprint) -> (f64, Vec<Value>) {
-    // The engine builder installs HeuristicSpamPredictor by default (a trained
-    // predictor needs an explicit artifact file), so this is the engine's own
-    // predictor, not a fork of it. Patterns stay empty: this offline build
-    // registers no patterns, and `match_patterns`/`detect_spam` would
-    // re-analyze the text just to return that empty set.
+/// Bounded spam evidence from textintel's deterministic calibrated model.
+/// The score is evidence only: thresholds and actions belong to the host's
+/// neutral decision rules, not to this extractor.
+fn spam_value(fingerprint: &MessageFingerprint) -> Value {
     let spam = textintel::predict_spam(fingerprint, &[]);
-    let reasons = spam
-        .reasons
-        .iter()
-        .take(MAX_SPAM_REASONS)
-        .map(|reason| Value::String(truncate_str(reason, 128)))
-        .collect::<Vec<_>>();
-    (clamp01(spam.probability), reasons)
-}
-
-fn spam_value(score: f64, reasons: &[Value], settings: &TextIntelSettings) -> Value {
     json!({
-        "score": score,
-        "detected": score >= settings.spam_threshold,
-        "reasons": reasons,
+        "score": clamp01(spam.probability),
+        "calibrated": spam.calibrated,
+        "model": truncate_str(&spam.model, 64),
+        "labels": spam.labels.iter().take(8).map(|label| Value::String(truncate_str(label, 64))).collect::<Vec<_>>(),
+        "reasons": spam.reasons.iter().take(MAX_SPAM_REASONS).map(|reason| Value::String(truncate_str(reason, 128))).collect::<Vec<_>>(),
+        "features": serde_json::to_value(&spam.features).unwrap_or(Value::Null),
     })
 }
 

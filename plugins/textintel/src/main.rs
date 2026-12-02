@@ -6,6 +6,7 @@
     windows_subsystem = "windows"
 )]
 
+use serde_json::Value;
 use tiktools_plugin_sdk::prelude::*;
 use tiktools_textintel_plugin::TextIntelProcessor;
 
@@ -21,19 +22,16 @@ impl Plugin for TextIntelPlugin {
         request: EventEnrichmentRequest,
     ) -> PluginResult<EventEnrichmentResult> {
         let comment = request
-            .event
-            .pointer("/data/comment")
-            .and_then(serde_json::Value::as_str)
+            .input("message", "/data/comment")
+            .and_then(Value::as_str)
             .unwrap_or_default();
         let nickname = request
-            .event
-            .pointer("/user/nickname")
-            .and_then(serde_json::Value::as_str)
+            .input("display-name", "/user/nickname")
+            .and_then(Value::as_str)
             .unwrap_or_default();
         let unique_id = request
-            .event
-            .pointer("/user/uniqueId")
-            .and_then(serde_json::Value::as_str)
+            .input("unique-id", "/user/uniqueId")
+            .and_then(Value::as_str)
             .unwrap_or_default();
         let mut logs = Vec::new();
         let (annotations, views) = self.processor.enrich_texts(
@@ -47,6 +45,11 @@ impl Plugin for TextIntelPlugin {
             annotations,
             views,
             logs,
+            // TextIntel is pure evidence extraction. Struct-update syntax keeps
+            // the extractor compatible with the pinned public SDK while host
+            // versions that carry an optional decision proposal default it to
+            // `None`.
+            ..Default::default()
         })
     }
 }

@@ -1,5 +1,5 @@
 //! Observer integration: the real backend binary receives a framed
-//! `live.ui-event` chat delivery and POSTs speech to the configured
+//! `live.enriched-event` chat delivery and POSTs speech to the configured
 //! server. A std-only TCP stub stands in for the SonicBoom server so no
 //! test-only HTTP dependency leaks into the package.
 
@@ -8,6 +8,19 @@ use std::net::TcpListener;
 use std::process::Stdio;
 use std::sync::mpsc;
 use std::time::Duration;
+
+fn enriched_chat(text: &str, msg_id: &str, author: &str) -> serde_json::Value {
+    serde_json::json!({
+        "event": {
+            "id": format!("event-{msg_id}"),
+            "type": "tiktok.chat",
+            "sourceEventId": msg_id,
+            "data": {"comment": text, "msgId": msg_id},
+            "user": {"uniqueId": author, "nickname": author},
+            "intel": {"comment": {"tts": {"text": text, "source": "raw", "speak": true}}},
+        }
+    })
+}
 
 fn frame(value: &serde_json::Value) -> Vec<u8> {
     let body = serde_json::to_vec(value).unwrap();
@@ -149,15 +162,8 @@ fn chat_event_speaks_through_the_configured_server() {
         "payload": {
             "type": "event",
             "event": {
-                "topic": "live.ui-event",
-                "data": {
-                    "event": {
-                        "kind": "chat",
-                        "author": "ada",
-                        "nickname": "Ada",
-                        "text": "hello world",
-                    },
-                },
+                "topic": "live.enriched-event",
+                "data": enriched_chat("hello world", "upstream-hello", "ada"),
             },
         },
     });
@@ -256,7 +262,7 @@ fn cloned_providers_cross_process_boundary_and_reach_playback_queue() {
             .env("TIKTOOLS_PLUGIN_DIRECTORY", &plugin_dir)
             .spawn()
             .unwrap();
-        let request = serde_json::json!({"protocolVersion":1,"id":"chat-1","method":"call","payload":{"type":"event","event":{"topic":"live.ui-event","data":{"event":{"kind":"chat","author":"ada","text":"hola","msgId":"upstream-1"}}}}});
+        let request = serde_json::json!({"protocolVersion":1,"id":"chat-1","method":"call","payload":{"type":"event","event":{"topic":"live.enriched-event","data":enriched_chat("hola","upstream-1","ada")}}});
         child
             .stdin
             .as_mut()
@@ -363,8 +369,8 @@ fn burst_cancel_case(cancellation_topic: Option<&str>) {
     };
     send(
         &mut child,
-        "live.ui-event",
-        serde_json::json!({"event":{"kind":"chat","text":"first","msgId":"first"}}),
+        "live.enriched-event",
+        enriched_chat("first", "first", "viewer"),
     );
     for _ in 0..3 {
         received.recv_timeout(Duration::from_secs(5)).unwrap();
@@ -373,8 +379,8 @@ fn burst_cancel_case(cancellation_topic: Option<&str>) {
     for index in 0..100 {
         send(
             &mut child,
-            "live.ui-event",
-            serde_json::json!({"event":{"kind":"chat","text":"message","msgId":index}}),
+            "live.enriched-event",
+            enriched_chat("message", &index.to_string(), "viewer"),
         );
     }
     assert!(

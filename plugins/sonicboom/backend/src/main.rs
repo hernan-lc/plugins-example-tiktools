@@ -8,8 +8,8 @@
 
 //! SonicBoom TTS plugin backend.
 //!
-//! The backend owns speech: it observes `live.ui-event` chat through the
-//! SDK event hook, applies the speech policy (comment triggers, user
+//! The backend owns speech: it observes post-decision `live.enriched-event`
+//! chat through the SDK event hook, applies the speech policy (comment triggers, user
 //! eligibility, affordability, replay dedup), and posts eligible lines to
 //! the configured SonicBoom server for playback. The declarative
 //! `speak` / `set-output-device` actions and the voice/output option
@@ -910,13 +910,24 @@ fn voice_values(body: serde_json::Value) -> Vec<String> {
 /// traceability now and true-identity dedup later; it is an opaque
 /// identifier, never chat content.
 fn extract_msg_id(chat: &serde_json::Value) -> Option<String> {
-    match chat.get("msgId") {
-        Some(serde_json::Value::String(text)) if !text.is_empty() && text.len() <= 128 => {
-            Some(text.clone())
+    for value in [
+        chat.pointer("/data/msgId"),
+        chat.get("msgId"),
+        chat.get("sourceEventId"),
+        chat.get("id"),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        match value {
+            serde_json::Value::String(text) if !text.is_empty() && text.len() <= 128 => {
+                return Some(text.clone());
+            }
+            serde_json::Value::Number(number) => return Some(number.to_string()),
+            _ => {}
         }
-        Some(serde_json::Value::Number(number)) => Some(number.to_string()),
-        _ => None,
     }
+    None
 }
 
 /// One admitted unit of work, self-contained so settings reloads never
@@ -1274,18 +1285,39 @@ impl Plugin for SonicBoom {
                 .send_modify(|generation| *generation = generation.wrapping_add(1));
             return Ok(());
         }
-        if event.topic != "live.ui-event" {
+        if event.topic != "live.enriched-event" {
             return Ok(());
         }
         let Some(chat) = event.data.get("event") else {
             return Ok(());
         };
-        if chat.get("kind").and_then(serde_json::Value::as_str) != Some("chat") {
+        if !matches!(
+            chat.get("type").and_then(serde_json::Value::as_str),
+            Some("tiktok.chat" | "live.chat")
+        ) {
             return Ok(());
         }
-        let text = chat
-            .get("text")
+        // SonicBoom never consumes presentation text. The host has already
+        // enforced the operative decision on the stable speech projection, so
+        // this consumer only honors that projection: an explicit `speak:false`
+        // closes the lane, while a missing view falls back to the raw comment
+        // for producers that predate the enriched-speech contract.
+        let speech_view = chat.pointer("/intel/comment/tts");
+        if speech_view
+            .and_then(|view| view.get("speak"))
+            .and_then(serde_json::Value::as_bool)
+            == Some(false)
+        {
+            return Ok(());
+        }
+        let text = speech_view
+            .and_then(|view| view.get("text"))
             .and_then(serde_json::Value::as_str)
+            .filter(|text| !text.trim().is_empty())
+            .or_else(|| {
+                chat.pointer("/data/comment")
+                    .and_then(serde_json::Value::as_str)
+            })
             .unwrap_or_default();
         if text.trim().is_empty() {
             return Ok(());
@@ -1293,13 +1325,15 @@ impl Plugin for SonicBoom {
         self.stats.observed.fetch_add(1, Ordering::Relaxed);
         let author = Author {
             handle: chat
-                .get("author")
+                .pointer("/user/uniqueId")
+                .or_else(|| chat.pointer("/user/nickname"))
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or("viewer")
                 .to_owned(),
-            // Delivered totals gate affordability; role flags are absent
-            // on this topic, so role-gated rules correctly stay closed.
-            points: chat.get("points").and_then(serde_json::Value::as_f64),
+            // Enriched events do not expose a viewer balance projection.
+            // Affordability stays closed unless SonicBoom policy does not
+            // require a delivered balance.
+            points: None,
             roles: policy::AuthorRoles::default(),
         };
         let config = self.settings.get().clone();
@@ -1773,8 +1807,8 @@ mod tests {
             manifest
                 .event_subscriptions
                 .iter()
-                .any(|subscription| subscription == "live.ui-event"),
-            "backend observes live.ui-event"
+                .any(|subscription| subscription == "live.enriched-event"),
+            "backend observes live.enriched-event"
         );
         let ui = manifest.ui.as_ref().expect("plugin declares its UI");
         assert_eq!(

@@ -885,7 +885,7 @@
           "name": "Speak command locally",
           "typeId": "tts.speak",
           "config": {
-            "text": "{{ event.data.comment }}",
+            "text": "{{ event.intel.comment.tts.text }}",
             "stripPrefix": "{{ params.command }}",
             "voice": "{{ params.voice }}",
             "language": "{{ params.language }}",
