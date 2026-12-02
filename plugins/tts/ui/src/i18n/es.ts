@@ -126,4 +126,12 @@ export const spanish: Record<TranslationKey, string> = {
   cv4b: 'Pulsa Subir referencia — la guía continúa cuando se guarde.',
   cv5t: 'Paso 5: úsala',
   cv5b: 'De vuelta en la pestaña Voz: elige tu referencia en Referencia de voz y pulsa Hablar. La voz ya es tuya.',
+
+  // ASR auto-transcribe button.
+  referencesAuto: 'Auto',
+  referencesAutoRunning: 'Transcribiendo…',
+  referencesAutoHint: 'Transcribe el audio con ASR local y rellena la transcripción para revisar',
+  // Auto-prepare toggle.
+  engineAutoPrepare: 'Preparar automáticamente',
+  engineAutoPrepareHint: 'Prepara el motor en segundo plano al abrir esta página',
 };

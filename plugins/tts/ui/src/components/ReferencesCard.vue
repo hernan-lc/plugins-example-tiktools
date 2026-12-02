@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { t, type Locale } from '../i18n/index.ts';
 import type { VoiceReference } from '../types.ts';
 import type { useTts } from '../use-tts.ts';
+import TrimSlider from './TrimSlider.vue';
 
 const props = defineProps<{
   locale: Locale;
@@ -14,8 +15,12 @@ const name = ref('');
 const source = ref('');
 const transcript = ref('');
 const language = ref('');
-const startSeconds = ref('0');
-const durationSeconds = ref('');
+const startSeconds = ref(0);
+const durationSeconds = ref(30);
+const transcribing = ref(false);
+// Mirrors reverb::LANGUAGES in the backend; empty means auto-detect via ASR.
+const REFERENCE_LANGUAGES = ['de', 'en', 'es', 'fr', 'it', 'pl', 'pt'];
+const asrReady = computed(() => props.store.asr.value?.preparation.status === 'ready');
 const uploading = ref(false);
 const picking = ref(false);
 const testingId = ref('');
@@ -57,6 +62,34 @@ async function pickFile() {
   }
 }
 
+/// Transcribe the chosen audio with the local ASR and fill the transcript
+/// and language fields for review before uploading. Uses the same
+/// reference-prepare action the upload relies on, so what you see is what
+/// the clone will use.
+async function transcribe() {
+  if (transcribing.value || !source.value.trim()) return;
+  transcribing.value = true;
+  feedback.value = null;
+  try {
+    const config: Record<string, unknown> = {};
+    const value = source.value.trim();
+    if (/^https?:\/\//i.test(value)) config.url = value;
+    else config.path = value;
+    if (language.value.trim()) config.language = language.value.trim();
+    const outcome = await props.store.execute('tts.reference-prepare', config);
+    const result = outcome.result as Record<string, unknown> | undefined;
+    if (result && typeof result.referenceTranscript === 'string') {
+      transcript.value = result.referenceTranscript;
+      if (typeof result.language === 'string') language.value = result.language;
+      feedback.value = { ok: true, message: result.referenceTranscript.slice(0, 120) };
+    }
+  } catch (failure) {
+    feedback.value = { ok: false, message: failureMessage(failure) };
+  } finally {
+    transcribing.value = false;
+  }
+}
+
 async function upload() {
   feedback.value = null;
   if (!name.value.trim()) {
@@ -75,16 +108,15 @@ async function upload() {
     else config.path = value;
     if (transcript.value.trim()) config.transcript = transcript.value.trim();
     if (language.value.trim()) config.language = language.value.trim();
-    const start = Number.parseFloat(startSeconds.value);
-    if (Number.isFinite(start) && start > 0) config.startSeconds = String(start);
-    const duration = Number.parseFloat(durationSeconds.value);
-    if (Number.isFinite(duration) && duration > 0) config.durationSeconds = String(duration);
+    if (startSeconds.value > 0) config.startSeconds = String(startSeconds.value);
+    if (durationSeconds.value > 0 && durationSeconds.value < 30) config.durationSeconds = String(durationSeconds.value);
     const outcome = await props.store.uploadReference(config);
     feedback.value = { ok: true, message: outcome.summary };
     name.value = '';
     source.value = '';
     transcript.value = '';
-    durationSeconds.value = '';
+    durationSeconds.value = 30;
+    startSeconds.value = 0;
   } catch (failure) {
     feedback.value = { ok: false, message: failureMessage(failure) };
   } finally {
@@ -174,15 +206,26 @@ async function test(item: VoiceReference) {
       </div>
       <div class="field field--narrow">
         <label for="ref-language">{{ t(locale, 'referencesLanguage') }}</label>
-        <input id="ref-language" v-model="language" type="text" :placeholder="t(locale, 'referencesLanguagePlaceholder')" maxlength="8" />
+        <select id="ref-language" v-model="language">
+          <option value="">{{ t(locale, 'referencesLanguagePlaceholder') }}</option>
+          <option v-for="item in REFERENCE_LANGUAGES" :key="item" :value="item">{{ item }}</option>
+        </select>
       </div>
-      <div class="field field--narrow">
-        <label for="ref-start">{{ t(locale, 'referencesTrimStart') }}</label>
-        <input id="ref-start" v-model="startSeconds" type="text" inputmode="decimal" />
-      </div>
-      <div class="field field--narrow">
-        <label for="ref-duration">{{ t(locale, 'referencesTrimDuration') }}</label>
-        <input id="ref-duration" v-model="durationSeconds" type="text" inputmode="decimal" placeholder="2-30" />
+      <button
+        type="button"
+        data-tour="ref-auto"
+        :disabled="!asrReady || transcribing || !source.trim()"
+        :title="t(locale, 'referencesAutoHint')"
+        @click="transcribe"
+      >
+        {{ transcribing ? t(locale, 'referencesAutoRunning') : t(locale, 'referencesAuto') }}
+      </button>
+    </div>
+
+    <div class="row">
+      <div class="field" style="flex: 3">
+        <label>{{ t(locale, 'referencesTrimStart') }} / {{ t(locale, 'referencesTrimDuration') }}</label>
+        <TrimSlider v-model:start="startSeconds" v-model:duration="durationSeconds" />
       </div>
       <button class="primary" data-tour="ref-upload" :disabled="!canUpload" @click="upload">
         {{ uploading ? t(locale, 'referencesUploading') : t(locale, 'referencesUpload') }}

@@ -126,5 +126,13 @@ export const english = {
   cv4b: 'Press Upload reference — the tour continues when it is stored.',
   cv5t: 'Step 5: use it',
   cv5b: 'Back in the Voice tab: pick your reference in Voice reference, then Speak. The voice is yours now.',
+
+  // ASR auto-transcribe button.
+  referencesAuto: 'Auto',
+  referencesAutoRunning: 'Transcribing…',
+  referencesAutoHint: 'Transcribe the audio with local ASR and fill the transcript for review',
+  // Auto-prepare toggle.
+  engineAutoPrepare: 'Prepare automatically',
+  engineAutoPrepareHint: 'Prepare the engine in the background when this page opens',
 } as const;
 export type TranslationKey = keyof typeof english;

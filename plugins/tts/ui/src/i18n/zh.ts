@@ -120,4 +120,12 @@ export const chinese: Record<TranslationKey, string> = {
   cv4b: '点击"上传参考"——保存后指南会继续。',
   cv5t: '第5步:使用',
   cv5b: '回到"语音"标签页:在声音参考中选择你的参考,然后点击朗读。声音已经是你的了。',
+
+  // ASR auto-transcribe button.
+  referencesAuto: '自动',
+  referencesAutoRunning: '转写中…',
+  referencesAutoHint: '用本地 ASR 转写音频并填入转写文本以供检查',
+  // Auto-prepare toggle.
+  engineAutoPrepare: '自动准备',
+  engineAutoPrepareHint: '打开此页面时在后台准备引擎',
 };

@@ -334,3 +334,83 @@ button .btn-icon { pointer-events: none; }
 
 /* The engine row keeps its button out of the select overlap at any width. */
 .row > button { align-self: flex-end; }
+
+/* Dual-thumb trim slider: the two ranges share one track; only thumbs grab
+   pointer events so both stay draggable where they overlap. */
+.trim { display: flex; flex-direction: column; gap: 2px; min-width: 180px; flex: 1 1 180px; }
+.trim__track { position: relative; height: 22px; }
+.trim__track::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 0;
+  right: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--tk-field);
+  border: 1px solid var(--tk-border);
+}
+.trim__selection {
+  position: absolute;
+  top: 9px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--tk-accent);
+  pointer-events: none;
+  z-index: 1;
+}
+.trim__range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+.trim__range::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--tk-thumb, #f4f6fb);
+  border: 2px solid var(--tk-accent);
+  pointer-events: auto;
+  cursor: pointer;
+  position: relative;
+  z-index: 2;
+}
+.trim__range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--tk-thumb, #f4f6fb);
+  border: 2px solid var(--tk-accent);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.trim__range::-moz-range-track { background: transparent; }
+.trim__labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--tk-muted);
+}
+
+/* Rows never let buttons float over fields: explicit shrink rules. */
+.row > .field select, .row > .field input { width: 100%; min-width: 0; }
+.card__head + .row { align-items: flex-end; }
+.field__checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--tk-muted);
+  cursor: pointer;
+  align-self: flex-end;
+  padding-bottom: 8px;
+  white-space: nowrap;
+}
+.field__checkbox input { accent-color: var(--tk-accent); }

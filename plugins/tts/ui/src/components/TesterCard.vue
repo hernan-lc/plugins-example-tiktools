@@ -21,6 +21,14 @@ const speaking = ref(false);
 const feedback = ref<{ ok: boolean; message: string } | null>(null);
 
 const isReverb = computed(() => props.store.provider.value === 'reverb-tts');
+// Mirrors the backend constants: supertonic (engine.rs) and reverb (text.rs).
+// Selecting a provider-specific language is what the synthesis validates.
+const SUPERTONIC_LANGUAGES = ['en', 'ko', 'ja', 'zh', 'es', 'pt', 'fr', 'de', 'it', 'ru', 'ar', 'hi', 'nl', 'pl', 'tr', 'vi'];
+const REVERB_LANGUAGES = ['de', 'en', 'es', 'fr', 'it', 'pl', 'pt'];
+const languages = computed(() => (isReverb.value ? REVERB_LANGUAGES : SUPERTONIC_LANGUAGES));
+watch(isReverb, () => {
+  if (!languages.value.includes(language.value)) language.value = 'en';
+});
 const voices = computed(() => props.engine?.voices ?? []);
 watch(voices, (items) => {
   if (items.length > 0 && !items.includes(voice.value)) voice.value = items[0] ?? 'F1';
@@ -83,7 +91,9 @@ async function speak() {
       </div>
       <div class="field field--narrow">
         <label for="tester-language">{{ t(locale, 'testerLanguage') }}</label>
-        <input id="tester-language" v-model="language" type="text" maxlength="8" />
+        <select id="tester-language" v-model="language">
+          <option v-for="item in languages" :key="item" :value="item">{{ item }}</option>
+        </select>
       </div>
       <div class="field field--narrow">
         <label for="tester-volume">{{ t(locale, 'testerVolume') }} {{ Math.round(volume * 100) }}%</label>

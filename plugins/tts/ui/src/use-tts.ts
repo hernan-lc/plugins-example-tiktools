@@ -131,6 +131,29 @@ export function useTts() {
     return result as Record<string, unknown>;
   }
 
+  const autoPrepare = ref(false);
+  let autoPrepareArmed = true;
+
+  async function setAutoPrepare(enabled: boolean): Promise<void> {
+    autoPrepare.value = enabled;
+    try {
+      await broker.setSettings({ autoPrepare: enabled });
+    } catch {
+      // Settings persistence is best-effort; the toggle still applies this session.
+    }
+  }
+
+  /// Auto-preload: when the user opted in, the first engine status that is
+  /// not ready triggers prepare once per page load — never loops on failure.
+  function maybeAutoPrepare(): void {
+    if (!autoPrepareArmed || !autoPrepare.value) return;
+    const state = engine.value?.preparation.status;
+    if (state === 'idle' || state === 'failed') {
+      autoPrepareArmed = false;
+      void prepareEngine();
+    }
+  }
+
   function start() {
     unsubscribeProgress = broker.subscribe('plugin.progress', (data) => {
       if (!data || typeof data !== 'object') return;
@@ -152,7 +175,13 @@ export function useTts() {
       // Transitions are the moment the status actions have something new to say.
       void refresh();
     });
-    void refresh();
+    void broker
+      .getSettings()
+      .then((values) => {
+        autoPrepare.value = values?.autoPrepare === true;
+      })
+      .catch(() => {});
+    void refresh().finally(() => maybeAutoPrepare());
     timer = setInterval(() => void refresh(), POLL_MS);
   }
 
@@ -177,6 +206,9 @@ export function useTts() {
     bootError,
     loaded,
     busy,
+    execute,
+    autoPrepare,
+    setAutoPrepare,
     refresh,
     prepareEngine,
     prepareAsr,

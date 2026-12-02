@@ -120,4 +120,12 @@ export const french: Record<TranslationKey, string> = {
   cv4b: 'Appuyez sur Téléverser la référence — le guide continue une fois enregistrée.',
   cv5t: 'Étape 5 : utilisez-la',
   cv5b: 'De retour dans l’onglet Voix : choisissez votre référence, puis Parler. La voix est à vous.',
+
+  // ASR auto-transcribe button.
+  referencesAuto: 'Auto',
+  referencesAutoRunning: 'Transcription…',
+  referencesAutoHint: 'Transcrit l’audio avec l’ASR local et remplit la transcription pour révision',
+  // Auto-prepare toggle.
+  engineAutoPrepare: 'Préparer automatiquement',
+  engineAutoPrepareHint: 'Prépare le moteur en arrière-plan à l’ouverture de cette page',
 };

@@ -120,4 +120,12 @@ export const japanese: Record<TranslationKey, string> = {
   cv4b: 'リファレンスをアップロードを押してください — 保存されるとガイドが進みます。',
   cv5t: 'ステップ5:使う',
   cv5b: 'ボイスタブに戻り、音声リファレンスで選んで話すを押します。あなたの声になります。',
+
+  // ASR auto-transcribe button.
+  referencesAuto: '自動',
+  referencesAutoRunning: '転写中…',
+  referencesAutoHint: 'ローカルASRで音声を転写し、確認用に転写テキストを入力します',
+  // Auto-prepare toggle.
+  engineAutoPrepare: '自動で準備',
+  engineAutoPrepareHint: 'このページを開いたときにバックグラウンドでエンジンを準備します',
 };
