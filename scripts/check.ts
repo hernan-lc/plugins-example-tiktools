@@ -6,6 +6,7 @@
  */
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { metaDriftFromHost, PLUGIN_UI_CSP, policiesEqual } from './lib/plugin-csp.ts';
 
 const root = resolve(import.meta.dir, '..');
 // Same contract as TikTools' is_valid_plugin_id and plugin.schema.json.
@@ -31,6 +32,51 @@ for (const entry of await readdir(join(root, 'plugins'), { withFileTypes: true }
   if (previous) problems.push(`plugins/${entry.name}: id ${id} already used by plugins/${previous}`);
   seen.set(id, entry.name);
 }
+// Webview plugin documents must carry the canonical CSP meta: a hand-written
+// `'self'`-only policy silently breaks production because framed plugin
+// documents carry an opaque origin. See scripts/lib/plugin-csp.ts.
+// The content value holds single quotes inside a double-quoted attribute
+// (or vice versa), so capture per delimiter instead of excluding both.
+const META_CSP = /<meta[^>]*http-equiv=["']Content-Security-Policy["'][^>]*content=(?:"([^"]+)"|'([^']+)')/i;
+for (const [id, dir] of [...seen.entries()].sort()) {
+  const indexPath = join(root, 'plugins', dir, 'ui', 'index.html');
+  if (!(await stat(indexPath).catch(() => null))) continue;
+  const html = await readFile(indexPath, 'utf8');
+  const match = META_CSP.exec(html);
+  if (!match) {
+    problems.push(`plugins/${dir}/ui/index.html: missing the canonical CSP meta (copy it verbatim from scripts/lib/plugin-csp.ts)`);
+    continue;
+  }
+  const meta = (match[1] ?? match[2] ?? '').trim();
+  if (!policiesEqual(meta, PLUGIN_UI_CSP)) {
+    problems.push(`plugins/${dir}/ui/index.html: CSP meta diverges from the canonical plugin policy — copy it verbatim from scripts/lib/plugin-csp.ts; hand-written 'self'-only policies break the opaque-origin plugin frame`);
+  }
+}
+
+// Anti-drift cross-check: when a TikTools checkout is available, verify the
+// canonical meta still matches the host's served asset-server policy.
+const hostCandidates = process.env.TIKTOOLS_APP_DIR
+  ? [resolve(root, process.env.TIKTOOLS_APP_DIR)]
+  : [resolve(root, '../TikTools-app'), resolve(root, '../Tiktok-Live-APPv3')];
+let hostPolicy: string | null = null;
+for (const candidate of hostCandidates) {
+  const assetsPath = join(candidate, 'crates', 'tiktools-desktop', 'src', 'plugin_webview', 'assets.rs');
+  if (!(await stat(assetsPath).catch(() => null))) continue;
+  const rust = await readFile(assetsPath, 'utf8');
+  // The concat! body holds semicolons inside its string literals, so match
+  // up to the closing paren line instead of a bare `[^;]+` span.
+  const block = /PLUGIN_CONTENT_SECURITY_POLICY: &str = concat!\(([\s\S]*?)\n\);/.exec(rust);
+  if (block) {
+    const parts = [...block[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`) as string);
+    hostPolicy = parts.join('');
+  }
+  break;
+}
+if (hostPolicy) {
+  const drift = metaDriftFromHost(hostPolicy, PLUGIN_UI_CSP);
+  if (drift) problems.push(`canonical plugin CSP drifted from the host asset-server policy:\n${drift}`);
+}
+
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);
