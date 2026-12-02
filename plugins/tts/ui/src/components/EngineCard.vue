@@ -71,6 +71,7 @@ const asrWorking = computed(() => asrStatus.value === 'downloading' || asrStatus
       </div>
       <button
         class="primary"
+        data-tour="engine-prepare"
         :disabled="working || engine?.ready"
         @click="store.prepareEngine"
       >

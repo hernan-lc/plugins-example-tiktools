@@ -162,7 +162,7 @@ async function test(item: VoiceReference) {
         <label for="ref-source">{{ t(locale, 'referencesFile') }}</label>
         <input id="ref-source" v-model="source" type="text" :placeholder="t(locale, 'referencesPathPlaceholder')" />
       </div>
-      <button :disabled="picking" @click="pickFile">
+      <button data-tour="ref-pick" :disabled="picking" @click="pickFile">
         {{ picking ? t(locale, 'referencesPicking') : t(locale, 'referencesPick') }}
       </button>
     </div>
@@ -184,7 +184,7 @@ async function test(item: VoiceReference) {
         <label for="ref-duration">{{ t(locale, 'referencesTrimDuration') }}</label>
         <input id="ref-duration" v-model="durationSeconds" type="text" inputmode="decimal" placeholder="2-30" />
       </div>
-      <button class="primary" :disabled="!canUpload" @click="upload">
+      <button class="primary" data-tour="ref-upload" :disabled="!canUpload" @click="upload">
         {{ uploading ? t(locale, 'referencesUploading') : t(locale, 'referencesUpload') }}
       </button>
     </div>

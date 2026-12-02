@@ -97,7 +97,7 @@ async function speak() {
           <option value="drop">{{ t(locale, 'testerOverlapDrop') }}</option>
         </select>
       </div>
-      <button class="primary" :disabled="!canSpeak" @click="speak">
+      <button class="primary" data-tour="speak" :disabled="!canSpeak" @click="speak">
         {{ speaking ? t(locale, 'testerSpeaking') : t(locale, 'testerSpeak') }}
       </button>
     </div>

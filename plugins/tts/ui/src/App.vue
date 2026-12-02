@@ -55,20 +55,74 @@ onBeforeUnmount(() => {
 const guideIcon = icon('guide');
 const stethoscopeIcon = icon('stethoscope');
 
-function openTour(): void {
-  const steps: TourStep[] = [
-    { selector: '[data-tour="tester"]', title: t(locale.value, 'tourTesterTitle'), body: t(locale.value, 'tourTesterBody'), prepare: () => { tab.value = 'voice'; } },
-    { selector: '[data-tour="playback"]', title: t(locale.value, 'tourPlaybackTitle'), body: t(locale.value, 'tourPlaybackBody'), prepare: () => { tab.value = 'voice'; } },
-    { selector: '[data-tour="references"]', title: t(locale.value, 'tourRefsTitle'), body: t(locale.value, 'tourRefsBody'), prepare: () => { tab.value = 'references'; } },
-    { selector: '[data-tour="engine"]', title: t(locale.value, 'tourEngineTitle'), body: t(locale.value, 'tourEngineBody'), prepare: () => { tab.value = 'engine'; } },
-    { selector: '[data-tour="asr"]', title: t(locale.value, 'tourAsrTitle'), body: t(locale.value, 'tourAsrBody'), prepare: () => { tab.value = 'engine'; } },
-  ];
-  startTour(steps, {
+function labels() {
+  return {
     next: t(locale.value, 'tourNext'),
     back: t(locale.value, 'tourBack'),
     done: t(locale.value, 'tourDone'),
     skip: t(locale.value, 'tourSkip'),
-  });
+  };
+}
+
+/** "Your first voice": interactive — clicking Prepare and Speak advances the
+ * tour, and the wait step completes when the engine reports ready. */
+function firstVoiceTour(): void {
+  const steps: TourStep[] = [
+    {
+      selector: '[data-tour="engine-prepare"]',
+      title: t(locale.value, 'fv1t'),
+      body: t(locale.value, 'fv1b'),
+      interactive: true,
+      prepare: () => { tab.value = 'engine'; },
+    },
+    {
+      selector: '[data-tour="engine"]',
+      title: t(locale.value, 'fv2t'),
+      body: t(locale.value, 'fv2b'),
+      advanceWhen: () => engine.value?.ready === true,
+      prepare: () => { tab.value = 'engine'; },
+    },
+    {
+      selector: '#tester-text',
+      title: t(locale.value, 'fv3t'),
+      body: t(locale.value, 'fv3b'),
+      prepare: () => { tab.value = 'voice'; },
+    },
+    {
+      selector: '[data-tour="speak"]',
+      title: t(locale.value, 'fv4t'),
+      body: t(locale.value, 'fv4b'),
+      interactive: true,
+      prepare: () => { tab.value = 'voice'; },
+    },
+  ];
+  // Engine already prepared: skip straight to the tester steps.
+  startTour(engine.value?.ready === true ? steps.slice(2) : steps, labels());
+}
+
+/** "Clone your voice": deep-dive through the reference upload flow. */
+function cloneVoiceTour(): void {
+  const steps: TourStep[] = [
+    { selector: '[data-tour="ref-pick"]', title: t(locale.value, 'cv1t'), body: t(locale.value, 'cv1b'), prepare: () => { tab.value = 'references'; } },
+    { selector: '#ref-transcript', title: t(locale.value, 'cv2t'), body: t(locale.value, 'cv2b'), prepare: () => { tab.value = 'references'; } },
+    { selector: '#ref-start', title: t(locale.value, 'cv3t'), body: t(locale.value, 'cv3b'), prepare: () => { tab.value = 'references'; } },
+    {
+      selector: '[data-tour="ref-upload"]',
+      title: t(locale.value, 'cv4t'),
+      body: t(locale.value, 'cv4b'),
+      interactive: true,
+      prepare: () => { tab.value = 'references'; },
+    },
+    { selector: '[data-tour="tester"]', title: t(locale.value, 'cv5t'), body: t(locale.value, 'cv5b'), prepare: () => { tab.value = 'voice'; } },
+  ];
+  startTour(steps, labels());
+}
+
+/** The guide button is context-sensitive: each tab starts the tour that
+ * teaches the workflow living in it. */
+function openTour(): void {
+  if (tab.value === 'references') cloneVoiceTour();
+  else firstVoiceTour();
 }
 </script>
 

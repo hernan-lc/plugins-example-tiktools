@@ -106,5 +106,25 @@ export const english = {
   modalClose: 'Close',
   voiceNeedsEngine: 'Prepare the engine first — it lives in the Engine tab.',
   goToEngine: 'Go to Engine',
+
+  // Deep interactive tours (first voice, clone voice).
+  fv1t: 'Step 1: press Prepare',
+  fv1b: 'Click Prepare right now — the tour continues by itself. The model downloads once and stays cached.',
+  fv2t: 'Step 2: wait for ready',
+  fv2b: 'The engine is downloading or loading. When the badge turns ready, the tour continues automatically.',
+  fv3t: 'Step 3: write something',
+  fv3b: 'Type a short sentence in the Text field — something you would say on stream.',
+  fv4t: 'Step 4: press Speak',
+  fv4b: 'Press Speak and listen. That is the whole daily workflow — everything else is setup you already did.',
+  cv1t: 'Step 1: choose the audio',
+  cv1b: 'Click Choose file and pick a short clean clip of the voice (5-30 seconds, no music). Or type a path.',
+  cv2t: 'Step 2: the transcript',
+  cv2b: 'Type exactly what the clip says. Leave it empty and the local ASR transcribes it for you.',
+  cv3t: 'Step 3: trim (optional)',
+  cv3b: 'Start and Duration cut the clip if it has silence or noise at the edges.',
+  cv4t: 'Step 4: upload it',
+  cv4b: 'Press Upload reference — the tour continues when it is stored.',
+  cv5t: 'Step 5: use it',
+  cv5b: 'Back in the Voice tab: pick your reference in Voice reference, then Speak. The voice is yours now.',
 } as const;
 export type TranslationKey = keyof typeof english;
