@@ -18,6 +18,24 @@
   --tk-radius: 8px;
   --tk-gap: 12px;
   --tk-font: 13px;
+  --tk-bg: #0b0e17;
+  --tk-surface: rgba(18, 22, 34, 0.6);
+  color-scheme: dark;
+}
+
+/* Light theme: plugin pages opt in by mirroring the host theme onto their
+   document element (`broker.watchTheme` already does this). Values mirror
+   the host app's light tokens so a plugin page reads as native in both. */
+:root[data-theme='light'] {
+  --tk-track-off: #c4cad8;
+  --tk-thumb: #ffffff;
+  --tk-border: #d4d9e5;
+  --tk-field: #ffffff;
+  --tk-text: #1a1f2e;
+  --tk-muted: #5a6478;
+  --tk-bg: #f5f6f8;
+  --tk-surface: rgba(255, 255, 255, 0.75);
+  color-scheme: light;
 }
 
 /* Switch: a real switch (role="switch") over a native checkbox, so keyboard and

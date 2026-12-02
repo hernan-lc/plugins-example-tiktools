@@ -1,25 +1,23 @@
-/* Local TTS plugin UI: compact dark-first control system. Tokens mirror the
- * shared plugin kit so the page feels native next to other plugin pages. */
+/* Local TTS plugin UI: compact control system over the shared plugin kit.
+ * The kit owns the control tokens (including the light theme, applied when
+ * the host theme lands on the document element); this file only adds the
+ * semantic status tokens and the page layout. */
+@import '../../../../vendor/tiktools-plugin-ui/src/kit.css';
+
 :root {
-  --tk-accent: #6366f1;
-  --tk-accent-text: #ffffff;
-  --tk-border: #2b3247;
-  --tk-field: #121622;
-  --tk-text: #e8ebf3;
-  --tk-muted: #9aa3b8;
-  --tk-danger: #e5484d;
   --tk-ok: #3dd68c;
   --tk-warn: #f5a524;
-  --tk-radius: 8px;
-  --tk-control-h: 32px;
-  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --tk-ok: #178a52;
+  --tk-warn: #a3690d;
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  background: #0b0e17;
+  background: var(--tk-bg);
   color: var(--tk-text);
   font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -39,14 +37,13 @@ body {
 .page__head p { margin: 4px 0 0; color: var(--tk-muted); }
 
 .card {
-  background: #12162400;
   border: 1px solid var(--tk-border);
   border-radius: 12px;
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  background: rgba(18, 22, 34, 0.6);
+  background: var(--tk-surface);
 }
 
 .card__head {

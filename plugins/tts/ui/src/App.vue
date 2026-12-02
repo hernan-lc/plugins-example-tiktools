@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { t, toLocale, type Locale } from './i18n/index.ts';
 import { useTts } from './use-tts.ts';
 import EngineCard from './components/EngineCard.vue';
@@ -18,14 +18,25 @@ import DoctorCard from './components/DoctorCard.vue';
 const store = useTts();
 const { engine, asr, references, liveProgress, bootError, busy } = store;
 const locale = ref<Locale>('en');
+let unwatchLocale: (() => void) | undefined;
+let unwatchTheme: (() => void) | undefined;
 
-onMounted(async () => {
-  try {
-    locale.value = toLocale(await store.broker.getLocale());
-  } catch {
-    // Locale is cosmetic; English fallback is fine when the bridge is absent.
-  }
+onMounted(() => {
+  // Reactive host following: the watcher delivers the current locale once
+  // and again on every host language switch, so this page re-renders in the
+  // new language without a reload. Theme rides the same channel.
+  unwatchLocale = store.broker.watchLocale((host) => {
+    locale.value = toLocale(host);
+  });
+  unwatchTheme = store.broker.watchTheme((theme) => {
+    document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+  });
   store.start();
+});
+
+onBeforeUnmount(() => {
+  unwatchLocale?.();
+  unwatchTheme?.();
 });
 </script>
 
