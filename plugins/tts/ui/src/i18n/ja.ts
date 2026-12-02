@@ -74,4 +74,21 @@ export const japanese: Record<TranslationKey, string> = {
   doctorActive: 'アクティブ',
   doctorReady: '準備完了',
   errorGeneric: '問題が発生しました:{error}',
+
+  // Interactive guide (Help > tour) — replaces always-visible hint text.
+  guideStart: 'ガイド',
+  tourNext: '次へ',
+  tourBack: '戻る',
+  tourDone: '完了',
+  tourSkip: 'スキップ',
+  tourEngineTitle: '1. エンジンを準備',
+  tourEngineBody: 'プロバイダーを選んで準備を押します。モデルは一度だけダウンロードされ、バッジが準備完了になれば使えます。',
+  tourAsrTitle: '2. 音声認識',
+  tourAsrBody: '任意:転写テキストを入力しない場合にリファレンス音声を転写します。',
+  tourTesterTitle: '3. 声をテスト',
+  tourTesterBody: 'テキストを入力し、音声と言語を選んで話すを押します。音量と重複が再生を制御します。',
+  tourRefsTitle: '4. 声をクローン',
+  tourRefsBody: '短くクリアな音声クリップをリファレンスとしてアップロードし、テスターで選択します。',
+  tourPlaybackTitle: '5. 再生',
+  tourPlaybackBody: 'エンジンが話している内容を一時停止、再開、停止します。',
 };

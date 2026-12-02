@@ -53,7 +53,7 @@ const asrWorking = computed(() => asrStatus.value === 'downloading' || asrStatus
 </script>
 
 <template>
-  <section class="card" :aria-label="t(locale, 'engineTitle')">
+  <section class="card" data-tour="engine" :aria-label="t(locale, 'engineTitle')">
     <div class="card__head">
       <h2>{{ t(locale, 'engineTitle') }}</h2>
       <span :class="badgeClass(engineStatus)" role="status">
@@ -95,14 +95,13 @@ const asrWorking = computed(() => asrStatus.value === 'downloading' || asrStatus
     <p v-if="engine?.preparation.error" class="error-text">{{ engine.preparation.error }}</p>
     <p v-else-if="liveProgress && engineStatus !== 'ready'" class="card__hint">{{ liveProgress.message }}</p>
 
-    <div class="card__head">
+    <div class="card__head" data-tour="asr">
       <h2>{{ t(locale, 'asrTitle') }}</h2>
       <span :class="badgeClass(asrStatus)" role="status">
         {{ t(locale, statusKey(asrStatus)) }}<template v-if="asrPercent !== undefined && asrWorking"> {{ asrPercent }}%</template>
       </span>
     </div>
-    <div class="row row--center">
-      <p class="card__hint" style="flex: 1">{{ t(locale, 'asrHint') }}</p>
+    <div class="row row--center row--end">
       <button :disabled="asrWorking || asr?.ready" @click="store.prepareAsr">
         {{ asrWorking ? t(locale, 'enginePreparing') : t(locale, 'enginePrepare') }}
       </button>

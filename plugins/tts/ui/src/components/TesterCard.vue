@@ -55,7 +55,7 @@ async function speak() {
 </script>
 
 <template>
-  <section class="card" :aria-label="t(locale, 'testerTitle')">
+  <section class="card" data-tour="tester" :aria-label="t(locale, 'testerTitle')">
     <div class="card__head">
       <h2>{{ t(locale, 'testerTitle') }}</h2>
     </div>

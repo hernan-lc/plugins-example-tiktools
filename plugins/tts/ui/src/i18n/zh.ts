@@ -74,4 +74,21 @@ export const chinese: Record<TranslationKey, string> = {
   doctorActive: '激活',
   doctorReady: '就绪',
   errorGeneric: '出现问题:{error}',
+
+  // Interactive guide (Help > tour) — replaces always-visible hint text.
+  guideStart: '指南',
+  tourNext: '下一步',
+  tourBack: '上一步',
+  tourDone: '完成',
+  tourSkip: '跳过',
+  tourEngineTitle: '1. 准备引擎',
+  tourEngineBody: '选择提供方并点击准备。模型只下载一次;徽章变为就绪即可使用。',
+  tourAsrTitle: '2. 语音识别',
+  tourAsrBody: '可选:不手动输入转写时,自动转写参考音频。',
+  tourTesterTitle: '3. 测试声音',
+  tourTesterBody: '输入文本,选择音色和语言,点击朗读。音量和重叠控制播放行为。',
+  tourRefsTitle: '4. 克隆你的声音',
+  tourRefsBody: '上传一段简短清晰的音频作为参考,然后在测试器中选择它。',
+  tourPlaybackTitle: '5. 播放',
+  tourPlaybackBody: '暂停、继续或停止引擎正在朗读的内容。',
 };

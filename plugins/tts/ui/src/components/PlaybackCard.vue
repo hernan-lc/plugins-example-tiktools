@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { t, type Locale } from '../i18n/index.ts';
+import { icon } from '../icons.ts';
 import type { useTts } from '../use-tts.ts';
 
+const pauseIcon = icon('pause');
+const playIcon = icon('play');
+const stopIcon = icon('stop');
 const props = defineProps<{
   locale: Locale;
   store: ReturnType<typeof useTts>;
@@ -27,14 +31,14 @@ async function control(action: 'audio-pause' | 'audio-resume' | 'audio-stop') {
 </script>
 
 <template>
-  <section class="card" :aria-label="t(locale, 'playbackTitle')">
+  <section class="card" data-tour="playback" :aria-label="t(locale, 'playbackTitle')">
     <div class="card__head">
       <h2>{{ t(locale, 'playbackTitle') }}</h2>
     </div>
     <div class="row">
-      <button :disabled="pending" @click="control('audio-pause')">{{ t(locale, 'playbackPause') }}</button>
-      <button :disabled="pending" @click="control('audio-resume')">{{ t(locale, 'playbackResume') }}</button>
-      <button class="danger" :disabled="pending" @click="control('audio-stop')">{{ t(locale, 'playbackStop') }}</button>
+      <button :disabled="pending" @click="control('audio-pause')"><span class="btn-icon" v-html="pauseIcon" />{{ t(locale, 'playbackPause') }}</button>
+      <button :disabled="pending" @click="control('audio-resume')"><span class="btn-icon" v-html="playIcon" />{{ t(locale, 'playbackResume') }}</button>
+      <button class="danger" :disabled="pending" @click="control('audio-stop')"><span class="btn-icon" v-html="stopIcon" />{{ t(locale, 'playbackStop') }}</button>
     </div>
     <p v-if="feedback" class="card__hint" role="status">{{ feedback }}</p>
   </section>

@@ -74,4 +74,21 @@ export const french: Record<TranslationKey, string> = {
   doctorActive: 'actif',
   doctorReady: 'prêt',
   errorGeneric: 'Une erreur est survenue : {error}',
+
+  // Interactive guide (Help > tour) — replaces always-visible hint text.
+  guideStart: 'Guide',
+  tourNext: 'Suivant',
+  tourBack: 'Retour',
+  tourDone: 'Terminer',
+  tourSkip: 'Passer',
+  tourEngineTitle: '1. Préparez le moteur',
+  tourEngineBody: 'Choisissez un fournisseur et appuyez sur Préparer. Le modèle se télécharge une fois ; le badge passe à prêt.',
+  tourAsrTitle: '2. Reconnaissance vocale',
+  tourAsrBody: 'Optionnel : transcrit votre audio de référence si vous ne tapez pas la transcription.',
+  tourTesterTitle: '3. Testez une voix',
+  tourTesterBody: 'Tapez le texte, choisissez voix et langue, appuyez sur Parler. Volume et chevauchement contrôlent la lecture.',
+  tourRefsTitle: '4. Clonez votre voix',
+  tourRefsBody: 'Téléversez un court clip audio propre comme référence, puis sélectionnez-le dans le testeur.',
+  tourPlaybackTitle: '5. Lecture',
+  tourPlaybackBody: 'Mettez en pause, reprenez ou arrêtez ce que le moteur dit.',
 };

@@ -80,5 +80,22 @@ export const english = {
   doctorReady: 'ready',
 
   errorGeneric: 'Something went wrong: {error}',
+
+  // Interactive guide (Help > tour) — replaces always-visible hint text.
+  guideStart: 'Guide',
+  tourNext: 'Next',
+  tourBack: 'Back',
+  tourDone: 'Done',
+  tourSkip: 'Skip',
+  tourEngineTitle: '1. Prepare the engine',
+  tourEngineBody: 'Pick a provider and press Prepare. The model downloads once; the badge turns ready when speech works.',
+  tourAsrTitle: '2. Speech recognition',
+  tourAsrBody: 'Optional: transcribes your reference audio when you do not type the transcript yourself.',
+  tourTesterTitle: '3. Test a voice',
+  tourTesterBody: 'Type text, pick voice and language, press Speak. Volume and overlap control playback behavior.',
+  tourRefsTitle: '4. Clone your voice',
+  tourRefsBody: 'Upload a short clean audio clip as a reference, then select it in the tester.',
+  tourPlaybackTitle: '5. Playback',
+  tourPlaybackBody: 'Pause, resume or stop what the engine is saying right now.',
 } as const;
 export type TranslationKey = keyof typeof english;

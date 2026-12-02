@@ -80,4 +80,21 @@ export const spanish: Record<TranslationKey, string> = {
   doctorReady: 'listo',
 
   errorGeneric: 'Algo salió mal: {error}',
+
+  // Interactive guide (Help > tour) — replaces always-visible hint text.
+  guideStart: 'Guía',
+  tourNext: 'Siguiente',
+  tourBack: 'Atrás',
+  tourDone: 'Listo',
+  tourSkip: 'Omitir',
+  tourEngineTitle: '1. Prepara el motor',
+  tourEngineBody: 'Elige un proveedor y pulsa Preparar. El modelo se descarga una vez; la insignia marca listo cuando funciona.',
+  tourAsrTitle: '2. Reconocimiento de voz',
+  tourAsrBody: 'Opcional: transcribe tu audio de referencia cuando no escribes la transcripción.',
+  tourTesterTitle: '3. Prueba una voz',
+  tourTesterBody: 'Escribe texto, elige voz e idioma y pulsa Hablar. Volumen y solape controlan la reproducción.',
+  tourRefsTitle: '4. Clona tu voz',
+  tourRefsBody: 'Sube un clip de audio corto y limpio como referencia y selecciónalo en el probador.',
+  tourPlaybackTitle: '5. Reproducción',
+  tourPlaybackBody: 'Pausa, reanuda o detén lo que el motor está diciendo ahora.',
 };

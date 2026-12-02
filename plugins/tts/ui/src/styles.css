@@ -177,3 +177,78 @@ details.card summary {
   font-weight: 600;
   list-style-position: inside;
 }
+
+/* Header: title left, guide trigger right. */
+.page__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.page__guide {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Inline button icons inherit the button color and align with the label. */
+.btn-icon { display: inline-flex; vertical-align: -2px; margin-right: 5px; }
+button .btn-icon { pointer-events: none; }
+
+/* Dynamic state feedback: working badges pulse a spinner dot. */
+.badge--busy::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: tk-spin 0.8s linear infinite;
+  vertical-align: -1px;
+}
+.badge--ready::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--tk-ok);
+  vertical-align: 1px;
+}
+.icon--spin { animation: tk-spin 0.9s linear infinite; }
+@keyframes tk-spin { to { transform: rotate(360deg); } }
+
+/* Interactive guide overlay: dimmed page, spotlight hole, popover card. */
+.tour-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(4, 6, 12, 0.62);
+}
+.tour-hole {
+  position: absolute;
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(4, 6, 12, 0.62);
+  background: transparent;
+  outline: 2px solid var(--tk-accent);
+  transition: top 160ms ease, left 160ms ease, width 160ms ease, height 160ms ease;
+  pointer-events: none;
+}
+.tour-pop {
+  position: absolute;
+  width: 280px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-field);
+  color: var(--tk-text);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+}
+.tour-pop strong { display: block; font-size: 13px; margin-bottom: 4px; }
+.tour-pop p { margin: 0 0 10px; color: var(--tk-muted); font-size: 12px; line-height: 1.45; }
+.tour-pop__row { display: flex; gap: 6px; justify-content: flex-end; }
+.tour-pop__row button {
+  min-height: 26px;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.tour-pop__skip { margin-right: auto; opacity: 0.75; }
+.row--end { justify-content: flex-end; }

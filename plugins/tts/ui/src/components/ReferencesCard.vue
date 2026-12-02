@@ -126,7 +126,7 @@ async function test(item: VoiceReference) {
 </script>
 
 <template>
-  <section class="card" :aria-label="t(locale, 'referencesTitle')">
+  <section class="card" data-tour="references" :aria-label="t(locale, 'referencesTitle')">
     <div class="card__head">
       <h2>{{ t(locale, 'referencesTitle') }}</h2>
       <span class="badge">{{ t(locale, 'referencesCount', { count: references.length }) }}</span>

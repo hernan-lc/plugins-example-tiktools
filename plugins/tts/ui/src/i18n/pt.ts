@@ -74,4 +74,21 @@ export const portuguese: Record<TranslationKey, string> = {
   doctorActive: 'ativo',
   doctorReady: 'pronto',
   errorGeneric: 'Algo deu errado: {error}',
+
+  // Interactive guide (Help > tour) — replaces always-visible hint text.
+  guideStart: 'Guia',
+  tourNext: 'Avançar',
+  tourBack: 'Voltar',
+  tourDone: 'Concluir',
+  tourSkip: 'Pular',
+  tourEngineTitle: '1. Prepare o motor',
+  tourEngineBody: 'Escolha um provedor e pressione Preparar. O modelo baixa uma vez; o selo fica pronto quando funciona.',
+  tourAsrTitle: '2. Reconhecimento de voz',
+  tourAsrBody: 'Opcional: transcreve o áudio de referência quando você não digita a transcrição.',
+  tourTesterTitle: '3. Teste uma voz',
+  tourTesterBody: 'Digite o texto, escolha voz e idioma, pressione Falar. Volume e sobreposição controlam a reprodução.',
+  tourRefsTitle: '4. Clone sua voz',
+  tourRefsBody: 'Envie um clipe curto e limpo como referência e selecione-o no testador.',
+  tourPlaybackTitle: '5. Reprodução',
+  tourPlaybackBody: 'Pause, continue ou pare o que o motor está falando agora.',
 };
