@@ -6,6 +6,8 @@ export interface TourStep {
   selector: string;
   title: string;
   body: string;
+  /** Runs before measuring the target: switch tabs, open sections. */
+  prepare?: () => void;
 }
 
 export interface TourHandle {
@@ -32,6 +34,7 @@ export function startTour(steps: TourStep[], labels: { next: string; back: strin
   function place() {
     const step = steps[index];
     if (!step) { stop(); return; }
+    step.prepare?.();
     const el = target(step);
     if (!el) { index += 1; place(); return; }
     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });

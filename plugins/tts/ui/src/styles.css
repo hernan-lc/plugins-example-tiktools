@@ -255,3 +255,57 @@ button .btn-icon { pointer-events: none; }
 }
 .tour-pop__skip { margin-right: auto; opacity: 0.75; }
 .row--end { justify-content: flex-end; }
+
+/* Wizard tabs: one accent line under the active tab. */
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--tk-border);
+  margin-bottom: 4px;
+}
+.tabs__tab {
+  border: 0;
+  background: transparent;
+  color: var(--tk-muted);
+  padding: 8px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.tabs__tab:hover { color: var(--tk-text); background: transparent; }
+.tabs__tab--active {
+  color: var(--tk-text);
+  border-bottom-color: var(--tk-accent);
+  font-weight: 600;
+}
+.page__actions { display: flex; gap: 6px; }
+.page__head .badge { margin-left: auto; margin-right: 8px; }
+
+/* Doctor modal. */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(4, 6, 12, 0.6);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 16px;
+  overflow-y: auto;
+}
+.modal {
+  width: min(560px, 100%);
+  background: var(--tk-bg);
+  border: 1px solid var(--tk-border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.modal__head h2 { margin: 0; font-size: 15px; }
+.modal .card { border: 0; padding: 0; background: transparent; }

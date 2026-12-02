@@ -97,5 +97,14 @@ export const english = {
   tourRefsBody: 'Upload a short clean audio clip as a reference, then select it in the tester.',
   tourPlaybackTitle: '5. Playback',
   tourPlaybackBody: 'Pause, resume or stop what the engine is saying right now.',
+
+  // Wizard tabs and doctor modal.
+  tabVoice: 'Voice',
+  tabReferences: 'References',
+  tabEngine: 'Engine',
+  doctorOpen: 'Doctor',
+  modalClose: 'Close',
+  voiceNeedsEngine: 'Prepare the engine first — it lives in the Engine tab.',
+  goToEngine: 'Go to Engine',
 } as const;
 export type TranslationKey = keyof typeof english;

@@ -91,4 +91,13 @@ export const japanese: Record<TranslationKey, string> = {
   tourRefsBody: '短くクリアな音声クリップをリファレンスとしてアップロードし、テスターで選択します。',
   tourPlaybackTitle: '5. 再生',
   tourPlaybackBody: 'エンジンが話している内容を一時停止、再開、停止します。',
+
+  // Wizard tabs and doctor modal.
+  tabVoice: 'ボイス',
+  tabReferences: 'リファレンス',
+  tabEngine: 'エンジン',
+  doctorOpen: 'ドクター',
+  modalClose: '閉じる',
+  voiceNeedsEngine: '先にエンジンを準備してください — エンジンタブにあります。',
+  goToEngine: 'エンジンへ',
 };

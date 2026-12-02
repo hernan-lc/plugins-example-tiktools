@@ -97,4 +97,13 @@ export const spanish: Record<TranslationKey, string> = {
   tourRefsBody: 'Sube un clip de audio corto y limpio como referencia y selecciónalo en el probador.',
   tourPlaybackTitle: '5. Reproducción',
   tourPlaybackBody: 'Pausa, reanuda o detén lo que el motor está diciendo ahora.',
+
+  // Wizard tabs and doctor modal.
+  tabVoice: 'Voz',
+  tabReferences: 'Referencias',
+  tabEngine: 'Motor',
+  doctorOpen: 'Doctor',
+  modalClose: 'Cerrar',
+  voiceNeedsEngine: 'Prepara primero el motor — está en la pestaña Motor.',
+  goToEngine: 'Ir al Motor',
 };

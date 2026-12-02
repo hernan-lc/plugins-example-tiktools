@@ -91,4 +91,13 @@ export const french: Record<TranslationKey, string> = {
   tourRefsBody: 'Téléversez un court clip audio propre comme référence, puis sélectionnez-le dans le testeur.',
   tourPlaybackTitle: '5. Lecture',
   tourPlaybackBody: 'Mettez en pause, reprenez ou arrêtez ce que le moteur dit.',
+
+  // Wizard tabs and doctor modal.
+  tabVoice: 'Voix',
+  tabReferences: 'Références',
+  tabEngine: 'Moteur',
+  doctorOpen: 'Doctor',
+  modalClose: 'Fermer',
+  voiceNeedsEngine: 'Préparez d’abord le moteur — il est dans l’onglet Moteur.',
+  goToEngine: 'Aller au Moteur',
 };

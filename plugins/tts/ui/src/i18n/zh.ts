@@ -91,4 +91,13 @@ export const chinese: Record<TranslationKey, string> = {
   tourRefsBody: '上传一段简短清晰的音频作为参考,然后在测试器中选择它。',
   tourPlaybackTitle: '5. 播放',
   tourPlaybackBody: '暂停、继续或停止引擎正在朗读的内容。',
+
+  // Wizard tabs and doctor modal.
+  tabVoice: '语音',
+  tabReferences: '参考',
+  tabEngine: '引擎',
+  doctorOpen: '诊断',
+  modalClose: '关闭',
+  voiceNeedsEngine: '请先准备引擎——在"引擎"标签页中。',
+  goToEngine: '前往引擎',
 };
