@@ -23,6 +23,7 @@ use std::{
 mod asr;
 mod audioio;
 mod engine;
+mod references;
 mod reverb;
 
 use asr::AsrEngine;
@@ -120,6 +121,7 @@ struct LocalTtsPlugin {
     asr_state: Arc<Mutex<AsrState>>,
     audio: AudioEngine,
     data_dir: Option<PathBuf>,
+    progress_fingerprint: Option<String>,
 }
 
 impl Plugin for LocalTtsPlugin {
@@ -150,15 +152,58 @@ impl Plugin for LocalTtsPlugin {
             Some("tts.asr-status") => self.asr_status(),
             Some("tts.asr-transcribe") => self.asr_transcribe(call.config()),
             Some("tts.reference-prepare") => self.reference_prepare(call.config()),
+            Some("tts.reference-upload") => self.reference_upload(call.config()),
+            Some("tts.reference-list") => self.reference_list(),
+            Some("tts.reference-delete") => self.reference_delete(call.config()),
             Some("tts.doctor") => self.doctor(),
             Some("tts.quickstart") => self.quickstart(call.config()),
             Some(action) => Err(PluginError::unsupported(action)),
             None => Err(PluginError::invalid_request("action has no typeId")),
         }
     }
+
+    fn poll(&mut self, _context: &PluginContext) -> PluginResult<PollResult> {
+        let mut result = PollResult::default();
+        if let Some(event) = self.progress_event()? {
+            result.events.push(event);
+        }
+        Ok(result)
+    }
 }
 
 impl LocalTtsPlugin {
+    /// Edge-triggered progress reporting for the host-wide progress toast:
+    /// the host republishes `plugin.progress` poll events on its domain topic,
+    /// so emitting only meaningful transitions keeps the toast quiet in steady
+    /// state while downloads stream one update per integer percent.
+    fn progress_event(&mut self) -> PluginResult<Option<PluginEvent>> {
+        let engine = self.engine_state()?;
+        let asr = self.asr_state_snapshot()?;
+        let Some((status, progress, message)) = select_progress_report(&engine, &asr) else {
+            self.progress_fingerprint = None;
+            return Ok(None);
+        };
+        let bucket = progress
+            .map(|value| ((value * 100.0).round() as u32).to_string())
+            .unwrap_or_else(|| "-".to_owned());
+        let fingerprint = format!("{status}|{bucket}|{message}");
+        if self.progress_fingerprint.as_deref() == Some(fingerprint.as_str()) {
+            return Ok(None);
+        }
+        self.progress_fingerprint = Some(fingerprint);
+        let mut data = json!({
+            "status": status,
+            "message": message,
+        });
+        if let Some(progress) = progress {
+            data["progress"] = json!(progress);
+        }
+        Ok(Some(PluginEvent {
+            event_type: "plugin.progress".to_owned(),
+            data,
+        }))
+    }
+
     fn prepare(&mut self, call: &ActionCall) -> PluginResult<ActionResult> {
         let provider = provider_name(call.config(), "supertonic")?;
         self.start_preparation(&provider)?;
@@ -202,6 +247,14 @@ impl LocalTtsPlugin {
         } else {
             &EngineState::Idle
         };
+        let voices = match &state {
+            EngineState::Ready(engine) if provider_matches => engine
+                .voices()
+                .into_iter()
+                .map(Value::String)
+                .collect::<Vec<_>>(),
+            _ => Vec::new(),
+        };
         Ok(ActionResult::summary(if ready {
             "Local TTS is ready".to_owned()
         } else {
@@ -210,6 +263,7 @@ impl LocalTtsPlugin {
         .result(json!({
             "provider": requested_provider,
             "ready": ready,
+            "voices": voices,
             "modelDir": model_dir,
             "generatedDir": generated_dir,
             "generatedFiles": generated_files,
@@ -230,7 +284,7 @@ impl LocalTtsPlugin {
         }
 
         let voice = optional_string(config, "voice").unwrap_or_else(|| "F1".to_owned());
-        let language = optional_string(config, "language").unwrap_or_else(|| "en".to_owned());
+        let configured_language = optional_string(config, "language");
         let provider = provider_name(config, "supertonic")?;
         let inference_steps = optional_u64(config, "inferenceSteps")
             .unwrap_or(DEFAULT_INFERENCE_STEPS as u64) as usize;
@@ -251,13 +305,50 @@ impl LocalTtsPlugin {
             }
         };
 
+        let store_reference = match optional_string(config, "reference") {
+            Some(id) => {
+                if provider != reverb::PROVIDER_ID {
+                    return Err(PluginError::invalid_request(
+                        "voice references are only used by provider reverb-tts",
+                    ));
+                }
+                let voices_dir = self.data_dir()?.join("references/voices");
+                let Some(loaded) = references::load_reference(&voices_dir, &id) else {
+                    return Err(PluginError::invalid_request(format!(
+                        "unknown voice reference '{id}'; run reference-list to inspect the store"
+                    )));
+                };
+                Some(loaded)
+            }
+            None => None,
+        };
+        let reference_audio = optional_string(config, "referenceAudio").or_else(|| {
+            store_reference
+                .as_ref()
+                .map(|(_, path)| path.to_string_lossy().into_owned())
+        });
+        let reference_transcript = optional_string(config, "referenceTranscript").or_else(|| {
+            store_reference
+                .as_ref()
+                .map(|(meta, _)| meta.transcript.clone())
+                .filter(|value| !value.is_empty())
+        });
+        let language = configured_language
+            .or_else(|| {
+                store_reference
+                    .as_ref()
+                    .map(|(meta, _)| meta.language.clone())
+                    .filter(|value| reverb::LANGUAGES.contains(&value.as_str()))
+            })
+            .unwrap_or_else(|| "en".to_owned());
+
         let request = SynthesisRequest {
             text,
             language,
             voice,
             inference_steps,
-            reference_audio: optional_string(config, "referenceAudio"),
-            reference_transcript: optional_string(config, "referenceTranscript"),
+            reference_audio,
+            reference_transcript,
             seed: optional_u64(config, "seed"),
         };
         request
@@ -385,6 +476,104 @@ impl LocalTtsPlugin {
         )
     }
 
+    /// Stores a named voice reference end-to-end: decode/convert the input,
+    /// resolve the transcript (explicit or ASR), and persist audio plus
+    /// metadata in the voice store so `speak` can select it by id. This is the
+    /// upload path both the CLI and the plugin UI use; bytes never travel
+    /// through the host because the plugin process reads local files directly.
+    fn reference_upload(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        let name = required_string(config, "name")?;
+        let language_hint = asr::validate_language(optional_string(config, "language").as_deref())
+            .map_err(|error| PluginError::invalid_request(error.to_string()))?;
+        let (path, converted, _bytes) = self.convert_audio(config, true)?;
+        let wav = fs::read(&path).map_err(|error| {
+            PluginError::other(format!("could not read converted reference WAV: {error}"))
+        })?;
+        let explicit_transcript = optional_string(config, "transcript");
+        let (transcript, detected_language, transcribed) = match explicit_transcript {
+            Some(transcript) => (transcript, String::new(), false),
+            None => {
+                let engine = self.ready_asr_engine()?;
+                let transcription = engine
+                    .transcribe_wav(&wav, language_hint.as_deref())
+                    .map_err(|error| PluginError::other(format!("ASR transcription failed: {error}")))?;
+                (transcription.text.trim().to_owned(), transcription.language, true)
+            }
+        };
+        if transcript.is_empty() {
+            return Err(PluginError::invalid_request(
+                "reference transcript is empty; pass transcript explicitly or let ASR transcribe the audio",
+            ));
+        }
+        let language = language_hint
+            .filter(|value| reverb::LANGUAGES.contains(&value.as_str()))
+            .or_else(|| {
+                reverb::LANGUAGES
+                    .contains(&detected_language.as_str())
+                    .then_some(detected_language)
+            })
+            .unwrap_or_default();
+        let duration = converted.samples.len() as f64 / f64::from(converted.sample_rate);
+        let voices_dir = self.data_dir()?.join("references/voices");
+        let reference = references::save_reference(
+            &voices_dir,
+            &name,
+            &wav,
+            &transcript,
+            &language,
+            duration,
+            "upload",
+        )
+        .map_err(|error| PluginError::other(format!("could not store voice reference: {error}")))?;
+        // The loose content-addressed conversion artifact is only an
+        // intermediate once the store owns the canonical copy.
+        let _ = fs::remove_file(&path);
+        let mut speak_config = json!({
+            "provider": reverb::PROVIDER_ID,
+            "reference": reference.id,
+        });
+        if !language.is_empty() {
+            speak_config["language"] = json!(language);
+        }
+        Ok(
+            ActionResult::summary(format!("Voice reference '{}' stored", reference.name)).result(json!({
+                "reference": reference.to_json(&voices_dir),
+                "transcribed": transcribed,
+                "sampleRate": converted.sample_rate,
+                "sourceDuration": converted.source_duration,
+                "speakConfig": speak_config,
+            })),
+        )
+    }
+
+    fn reference_list(&mut self) -> PluginResult<ActionResult> {
+        let voices_dir = self.data_dir()?.join("references/voices");
+        let items = references::list_references(&voices_dir)
+            .iter()
+            .map(|reference| reference.to_json(&voices_dir))
+            .collect::<Vec<_>>();
+        Ok(
+            ActionResult::summary(format!("{} voice reference(s)", items.len())).result(json!({
+                "count": items.len(),
+                "references": items,
+            })),
+        )
+    }
+
+    fn reference_delete(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        let id = required_string(config, "id")?;
+        let voices_dir = self.data_dir()?.join("references/voices");
+        if !references::delete_reference(&voices_dir, &id) {
+            return Err(PluginError::invalid_request(format!(
+                "unknown voice reference '{id}'"
+            )));
+        }
+        Ok(ActionResult::summary("Voice reference deleted").result(json!({
+            "deleted": true,
+            "id": id,
+        })))
+    }
+
     fn doctor(&mut self) -> PluginResult<ActionResult> {
         let data_dir = self.data_dir()?;
         let model_dir = data_dir.join("models");
@@ -444,6 +633,11 @@ impl LocalTtsPlugin {
                     .count()
             })
             .unwrap_or_default();
+        let voices_dir = data_dir.join("references/voices");
+        let voice_references = references::list_references(&voices_dir)
+            .iter()
+            .map(|reference| reference.to_json(&voices_dir))
+            .collect::<Vec<_>>();
         let mut next_steps = Vec::new();
         if !providers
             .iter()
@@ -454,8 +648,8 @@ impl LocalTtsPlugin {
         if !matches!(&asr_state, AsrState::Ready(_)) {
             next_steps.push("Run `tiktools plugin tts asr-prepare --live` before preparing references with ASR.");
         }
-        if reference_count == 0 {
-            next_steps.push("Create a voice reference with `tiktools plugin tts reference-prepare` or the guided `quickstart` command.");
+        if reference_count == 0 && voice_references.is_empty() {
+            next_steps.push("Create a voice reference with `tiktools plugin tts reference-upload` or the guided `quickstart` command.");
         }
         if next_steps.is_empty() {
             next_steps.push("TTS is ready; run `tiktools plugin tts speak --live --params '{\"text\":\"hello\"}'` or pass a reverb-tts speakConfig.");
@@ -477,6 +671,9 @@ impl LocalTtsPlugin {
             "referenceCount": reference_count,
             "referenceBytes": reference_bytes,
             "references": reference_files,
+            "voicesDir": voices_dir,
+            "voiceCount": voice_references.len(),
+            "voices": voice_references,
             "activeProvider": active_provider,
             "providers": providers,
             "ttsPreparation": preparation_result(&engine_state),
@@ -993,6 +1190,63 @@ fn set_preparation_failed(state: &Mutex<EngineState>, provider: String, error: S
     }
 }
 
+/// Chooses the single most relevant preparation state for the host progress
+/// surface. In-progress work wins over failures, failures over steady ready
+/// states, and the speech engine over ASR so the primary download is never
+/// hidden behind a secondary one.
+fn select_progress_report(
+    engine: &EngineState,
+    asr: &AsrState,
+) -> Option<(&'static str, Option<f32>, String)> {
+    match engine {
+        EngineState::Downloading { provider, progress } => {
+            return Some((
+                "downloading",
+                Some(*progress),
+                format!("Downloading {provider} model"),
+            ))
+        }
+        EngineState::Loading { provider } => {
+            return Some(("loading", None, format!("Loading {provider} model")))
+        }
+        _ => {}
+    }
+    match asr {
+        AsrState::Downloading { progress } => {
+            return Some((
+                "downloading",
+                Some(*progress),
+                "Downloading ASR model".to_owned(),
+            ))
+        }
+        AsrState::Loading => {
+            return Some(("loading", None, "Loading ASR model".to_owned()))
+        }
+        _ => {}
+    }
+    if let EngineState::Failed { provider, error } = engine {
+        return Some((
+            "failed",
+            None,
+            format!("{provider} model preparation failed: {error}"),
+        ));
+    }
+    if let AsrState::Failed(error) = asr {
+        return Some(("failed", None, format!("ASR preparation failed: {error}")));
+    }
+    if let EngineState::Ready(engine) = engine {
+        return Some((
+            "ready",
+            Some(1.0),
+            format!("{} model is ready", engine.provider_id()),
+        ));
+    }
+    if matches!(asr, AsrState::Ready(_)) {
+        return Some(("ready", Some(1.0), "ASR model is ready".to_owned()));
+    }
+    None
+}
+
 fn preparation_summary(state: &EngineState) -> String {
     match state {
         EngineState::Idle => "model preparation has not started".to_owned(),
@@ -1360,7 +1614,11 @@ mod tests {
             manifest.runtime,
             tiktools_plugin_api::manifest::PluginRuntimeKind::Process
         );
-        assert_eq!(manifest.cli_commands.len(), 14);
+        assert_eq!(manifest.cli_commands.len(), 17);
+        assert!(manifest
+            .capabilities
+            .iter()
+            .any(|value| value == "ui.progress"));
         assert_eq!(
             manifest.capability_provider("audio.play"),
             Some("tts.audio-play")
@@ -1435,6 +1693,82 @@ mod tests {
     fn shell_quote_escapes_apostrophes_for_bash() {
         assert_eq!(shell_quote("hello"), "'hello'");
         assert_eq!(shell_quote("don't stop"), "'don'\\''t stop'");
+    }
+
+    #[test]
+    fn progress_report_prefers_in_progress_engine_over_asr() {
+        let engine = EngineState::Downloading {
+            provider: "supertonic".to_owned(),
+            progress: 0.4,
+        };
+        let asr = AsrState::Downloading { progress: 0.9 };
+        let (status, progress, message) = select_progress_report(&engine, &asr).unwrap();
+        assert_eq!(status, "downloading");
+        assert_eq!(progress, Some(0.4));
+        assert!(message.contains("supertonic"));
+    }
+
+    #[test]
+    fn progress_report_falls_back_to_asr_and_failures() {
+        let engine = EngineState::Idle;
+        let asr = AsrState::Loading;
+        assert_eq!(
+            select_progress_report(&engine, &asr).unwrap().0,
+            "loading"
+        );
+        let asr = AsrState::Failed("network".to_owned());
+        let (status, _, message) = select_progress_report(&engine, &asr).unwrap();
+        assert_eq!(status, "failed");
+        assert!(message.contains("ASR"));
+        let engine = EngineState::Failed {
+            provider: "reverb-tts".to_owned(),
+            error: "checksum".to_owned(),
+        };
+        let (status, _, message) = select_progress_report(&engine, &asr).unwrap();
+        assert_eq!(status, "failed");
+        assert!(message.contains("reverb-tts"));
+    }
+
+    #[test]
+    fn progress_report_is_none_when_nothing_started() {
+        assert!(select_progress_report(&EngineState::Idle, &AsrState::Idle).is_none());
+    }
+
+    #[test]
+    fn progress_event_is_edge_triggered_per_percent() {
+        let mut plugin = LocalTtsPlugin::default();
+        assert!(plugin.progress_event().unwrap().is_none());
+        *plugin.state.lock().unwrap() = EngineState::Downloading {
+            provider: "supertonic".to_owned(),
+            progress: 0.1,
+        };
+        let first = plugin.progress_event().unwrap().expect("first emission");
+        assert_eq!(first.event_type, "plugin.progress");
+        assert_eq!(first.data["status"], "downloading");
+        assert!(plugin.progress_event().unwrap().is_none(), "same percent must not repeat");
+        *plugin.state.lock().unwrap() = EngineState::Downloading {
+            provider: "supertonic".to_owned(),
+            progress: 0.2,
+        };
+        assert!(plugin.progress_event().unwrap().is_some(), "a new percent emits again");
+    }
+
+    #[test]
+    fn progress_event_resets_when_preparation_goes_idle() {
+        let mut plugin = LocalTtsPlugin::default();
+        *plugin.state.lock().unwrap() = EngineState::Downloading {
+            provider: "supertonic".to_owned(),
+            progress: 0.1,
+        };
+        assert!(plugin.progress_event().unwrap().is_some());
+        *plugin.state.lock().unwrap() = EngineState::Idle;
+        assert!(plugin.progress_event().unwrap().is_none());
+        // A fresh download of the same percent after a reset reports again.
+        *plugin.state.lock().unwrap() = EngineState::Downloading {
+            provider: "supertonic".to_owned(),
+            progress: 0.1,
+        };
+        assert!(plugin.progress_event().unwrap().is_some());
     }
 
     #[test]

@@ -10,8 +10,12 @@ or service to install. It does **not** use the older server integration path:
 - no HTTP server;
 - no WebSocket transport;
 - no admin account, bearer token, or `serverUrl` setting;
-- no server-side playback queue;
-- no Vue WebView or browser tour required for normal use.
+- no server-side playback queue.
+
+The package ships an optional plugin page (**Local TTS** under plugin pages)
+with live model progress, a voice tester, the voice-reference store, playback
+controls and the doctor report. Everything it does is also available through
+CLI actions, so agents can script the same flows end-to-end.
 
 The first `prepare` action downloads the verified Supertonic model into the
 plugin data directory. `speak` synthesizes a WAV there and returns an
@@ -44,7 +48,39 @@ tiktools plugin action tts.speak --live \
 current state instead of blocking past the action timeout. On the first run,
 repeat `status --live` until it reports `ready`; large model downloads can take
 several minutes on slow connections. Later runs reuse the verified files in the
-plugin-local model directory.
+plugin-local model directory. While a download or load is in progress the
+plugin reports `plugin.progress` events (the `ui.progress` capability), so the
+TikTools window shows the same global progress toast any plugin can use.
+
+## Voice references (reverb-tts)
+
+Cloning needs a 2-30 second reference WAV plus the exact words spoken in it.
+References are stored by name inside the plugin data directory, so speak
+configurations select them by id instead of inlining paths:
+
+```bash
+# Upload with a manual transcript (no ASR model needed):
+tiktools plugin tts reference-upload --live --params '{
+  "name": "My voice",
+  "path": "/home/me/recording.mp3",
+  "transcript": "exact words spoken in the audio",
+  "language": "en",
+  "startSeconds": "0",
+  "durationSeconds": "8"
+}'
+
+# Or let the local ASR transcribe (run asr-prepare first):
+tiktools plugin tts reference-upload --live --params '{"name":"My voice","url":"https://example.com/sample.wav"}'
+
+tiktools plugin tts reference-list --live
+tiktools plugin tts speak --live --params '{"text":"hola","provider":"reverb-tts","reference":"my-voice-1a2b3c4d"}'
+tiktools plugin tts reference-delete --live --params '{"id":"my-voice-1a2b3c4d"}'
+```
+
+`reference` accepts the id from `reference-list`; inline `referenceAudio` /
+`referenceTranscript` parameters still work and override the store entry when
+both are present. The plugin page upload form uses the host-native file picker
+and runs the same `reference-upload` action the CLI uses.
 
 ## Automation template
 

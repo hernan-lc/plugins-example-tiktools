@@ -32,7 +32,8 @@
   ],
   "capabilities": [
     "tts",
-    "audio.play"
+    "audio.play",
+    "ui.progress"
   ],
   "permissions": [
     "audio.output"
@@ -113,8 +114,38 @@
       "id": "audio-stop",
       "actionType": "tts.audio-stop",
       "description": "Stop all playing TTS audio"
+    },
+    {
+      "id": "reference-upload",
+      "actionType": "tts.reference-upload",
+      "description": "Upload audio as a named Reverb-TTS voice reference"
+    },
+    {
+      "id": "reference-list",
+      "actionType": "tts.reference-list",
+      "description": "List stored voice references"
+    },
+    {
+      "id": "reference-delete",
+      "actionType": "tts.reference-delete",
+      "description": "Delete a stored voice reference"
     }
   ],
+  "ui": {
+    "apiVersion": 1,
+    "mode": "webview",
+    "entry": "ui/dist/index.html",
+    "pages": [
+      {
+        "id": "tts",
+        "title": {
+          "default": "Local TTS",
+          "es": "TTS local"
+        },
+        "icon": "voice"
+      }
+    ]
+  },
   "actionTypes": [
     {
       "id": "tts.prepare",
@@ -369,6 +400,20 @@
           "value": "",
           "hint": {
             "default": "Exact words spoken in the reference audio. Required only for reverb-tts."
+          },
+          "uiHints": {
+            "advanced": true
+          }
+        },
+        {
+          "key": "reference",
+          "label": {
+            "default": "Voice reference (Reverb-TTS)"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Id of a stored voice reference from reference-list. Provides audio, transcript and language defaults; inline referenceAudio/referenceTranscript still override it."
           },
           "uiHints": {
             "advanced": true
@@ -838,6 +883,162 @@
         "audio.play"
       ],
       "fields": []
+    },
+    {
+      "id": "tts.reference-upload",
+      "version": 1,
+      "timeoutMs": 180000,
+      "title": {
+        "default": "Upload voice reference"
+      },
+      "description": {
+        "default": "Convert local or remote audio into a named stored voice reference for Reverb-TTS cloning. The transcript comes from the transcript parameter or the local ASR."
+      },
+      "tag": "asr",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": [
+        {
+          "key": "name",
+          "label": {
+            "default": "Reference name"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Display name of the stored voice reference."
+          }
+        },
+        {
+          "key": "url",
+          "label": {
+            "default": "Direct audio URL"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "HTTP(S) direct media URL. Use either url or path."
+          },
+          "uiHints": {
+            "advanced": true
+          }
+        },
+        {
+          "key": "path",
+          "label": {
+            "default": "Local audio path"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Use either path or url."
+          },
+          "uiHints": {
+            "advanced": true
+          }
+        },
+        {
+          "key": "transcript",
+          "label": {
+            "default": "Reference transcript"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Exact words spoken in the audio. When empty, the local ASR transcribes it."
+          },
+          "uiHints": {
+            "advanced": true
+          }
+        },
+        {
+          "key": "language",
+          "label": {
+            "default": "Language hint"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Optional ASR language hint such as es or en."
+          },
+          "uiHints": {
+            "advanced": true
+          }
+        },
+        {
+          "key": "startSeconds",
+          "label": {
+            "default": "Start seconds"
+          },
+          "kind": "number",
+          "value": "0",
+          "hint": {
+            "default": "Optional trim start in seconds."
+          },
+          "uiHints": {
+            "advanced": true
+          }
+        },
+        {
+          "key": "durationSeconds",
+          "label": {
+            "default": "Duration seconds"
+          },
+          "kind": "number",
+          "value": "",
+          "hint": {
+            "default": "Optional trim duration; references must end at 2-30 seconds."
+          },
+          "uiHints": {
+            "advanced": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "tts.reference-list",
+      "version": 1,
+      "timeoutMs": 10000,
+      "title": {
+        "default": "List voice references"
+      },
+      "description": {
+        "default": "List the stored voice references with ids, transcripts and languages."
+      },
+      "tag": "asr",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": []
+    },
+    {
+      "id": "tts.reference-delete",
+      "version": 1,
+      "timeoutMs": 10000,
+      "title": {
+        "default": "Delete voice reference"
+      },
+      "description": {
+        "default": "Delete one stored voice reference by id."
+      },
+      "tag": "asr",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": {
+            "default": "Reference id"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Id of the stored voice reference, as returned by reference-list."
+          }
+        }
+      ]
     }
   ],
   "templates": [
