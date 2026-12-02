@@ -147,6 +147,7 @@ impl Plugin for LocalTtsPlugin {
             Some("tts.audio-resume") => self.resume_audio(),
             Some("tts.audio-stop") => self.stop_audio(),
             Some("tts.audio-download") => self.audio_download(call.config()),
+            Some("tts.audio-probe") => self.audio_probe(call.config()),
             Some("tts.audio-convert") => self.audio_convert(call.config()),
             Some("tts.asr-prepare") => self.asr_prepare(),
             Some("tts.asr-status") => self.asr_status(),
@@ -418,6 +419,25 @@ impl LocalTtsPlugin {
                 "channels": converted.channels,
                 "sourceDuration": converted.source_duration,
                 "duration": converted.samples.len() as f64 / f64::from(converted.sample_rate),
+            })),
+        )
+    }
+
+
+    /// Report the source duration of a local path or URL without decoding or
+    /// requiring any engine: the UI uses it to size the trim slider.
+    fn audio_probe(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        let input = self.resolve_audio_input(config)?;
+        let cleanup_download = optional_string(config, "url").is_some();
+        let probed = audioio::probe_audio_duration(&input);
+        if cleanup_download {
+            let _ = fs::remove_file(&input);
+        }
+        let seconds = probed
+            .map_err(|error| PluginError::other(format!("audio probe failed: {error}")))?;
+        Ok(
+            ActionResult::summary(format!("Audio duration {:.1}s", seconds)).result(json!({
+                "duration": seconds,
             })),
         )
     }

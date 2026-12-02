@@ -24,4 +24,5 @@ const pkg = JSON.parse(await readFile(join(source, 'package.json'), 'utf8')) as 
 for (const file of ['package.json', 'README.md', 'src/broker.ts', 'src/kit.css', 'src/tour.ts', 'src/icons.ts']) {
   await cp(join(source, file), join(target, file));
 }
+await cp(join(source, 'src', 'vue'), join(target, 'src', 'vue'), { recursive: true });
 console.log(`Vendored @tiktools/plugin-ui ${pkg.version} from ${source}`);

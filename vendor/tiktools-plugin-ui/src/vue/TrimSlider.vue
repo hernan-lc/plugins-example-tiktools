@@ -19,25 +19,31 @@ const end = computed(() => Math.min(limit.value, props.start + props.duration));
 
 function onStart(event: Event): void {
   const value = Number((event.target as HTMLInputElement).value);
+  // Moving start keeps the selection inside the 30s cap as well.
   const clamped = Math.min(value, end.value - 1);
-  emit('update:start', Math.max(0, clamped));
+  const start = Math.max(0, clamped);
+  emit('update:start', start);
+  if (end.value - start > 30) emit('update:duration', 30);
 }
 function onEnd(event: Event): void {
   const value = Number((event.target as HTMLInputElement).value);
+  // The reference clip itself must stay inside the backend's 2-30s window,
+  // so the end thumb clamps to start+30 even when the source is longer.
   const clamped = Math.max(value, props.start + 1);
-  emit('update:duration', Math.min(limit.value, clamped) - props.start);
+  const capped = Math.min(clamped, props.start + 30);
+  emit('update:duration', Math.min(limit.value, capped) - props.start);
 }
 </script>
 
 <template>
-  <div class="trim">
-    <div class="trim__track">
+  <div class="tk-trim">
+    <div class="tk-trim__track">
       <div
-        class="trim__selection"
+        class="tk-trim__selection"
         :style="{ left: `${(start / limit) * 100}%`, width: `${((end - start) / limit) * 100}%` }"
       />
       <input
-        class="trim__range"
+        class="tk-trim__range"
         type="range"
         min="0"
         :max="limit"
@@ -47,7 +53,7 @@ function onEnd(event: Event): void {
         @input="onStart"
       />
       <input
-        class="trim__range"
+        class="tk-trim__range"
         type="range"
         min="0"
         :max="limit"
@@ -57,7 +63,7 @@ function onEnd(event: Event): void {
         @input="onEnd"
       />
     </div>
-    <div class="trim__labels">
+    <div class="tk-trim__labels">
       <span>{{ start.toFixed(1) }}s</span>
       <span>{{ duration.toFixed(1) }}s</span>
       <span>{{ end.toFixed(1) }}s</span>

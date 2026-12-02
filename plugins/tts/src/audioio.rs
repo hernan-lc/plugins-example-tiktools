@@ -100,6 +100,15 @@ fn sanitize_component(value: &str) -> String {
         .collect()
 }
 
+
+/// Report the source duration so the UI can size its trim slider without
+/// requiring any engine. Uses the decode path, which already caps input at
+/// MAX_INPUT_SECONDS and handles every supported container uniformly.
+pub fn probe_audio_duration(path: &Path) -> Result<f64> {
+    let converted = decode_and_resample(path, 0.0, None)?;
+    Ok(converted.source_duration)
+}
+
 /// Decode the first audio track, mix it to mono, trim it, and resample to 24 kHz.
 pub fn decode_and_resample(
     path: &Path,

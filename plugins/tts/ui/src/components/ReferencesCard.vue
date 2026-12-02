@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { t, type Locale } from '../i18n/index.ts';
 import type { VoiceReference } from '../types.ts';
 import type { useTts } from '../use-tts.ts';
-import TrimSlider from './TrimSlider.vue';
+import TrimSlider from '@tiktools/plugin-ui/vue/TrimSlider.vue';
 
 const props = defineProps<{
   locale: Locale;
@@ -17,6 +17,56 @@ const transcript = ref('');
 const language = ref('');
 const startSeconds = ref(0);
 const durationSeconds = ref(30);
+const sourceDuration = ref(0);
+const probing = ref(false);
+let probeTimer: ReturnType<typeof setTimeout> | undefined;
+
+/// Probe the real duration of the chosen audio so the trim slider scales to
+/// the actual file instead of a blind 0-30s window. Debounced because the
+/// source field is free text; failures just keep the default window.
+async function probeSource(): Promise<void> {
+  const value = source.value.trim();
+  if (!value) {
+    sourceDuration.value = 0;
+    return;
+  }
+  probing.value = true;
+  try {
+    const config: Record<string, unknown> = {};
+    if (/^https?:\/\//i.test(value)) config.url = value;
+    else config.path = value;
+    const outcome = await props.store.execute('tts.audio-probe', config);
+    const result = outcome.result as Record<string, unknown> | undefined;
+    if (result && typeof result.duration === 'number' && result.duration > 0) {
+      sourceDuration.value = Math.min(result.duration, 600);
+      const window = Math.min(30, sourceDuration.value);
+      if (durationSeconds.value > window || startSeconds.value + durationSeconds.value > sourceDuration.value) {
+        startSeconds.value = 0;
+        durationSeconds.value = window;
+      }
+    }
+  } catch {
+    sourceDuration.value = 0;
+  } finally {
+    probing.value = false;
+  }
+}
+
+watch(source, () => {
+  feedback.value = null;
+  clearTimeout(probeTimer);
+  probeTimer = setTimeout(() => void probeSource(), 500);
+});
+watch([language, name], () => {
+  feedback.value = null;
+});
+
+/// Effective slider window: the real audio length when probed, otherwise the
+/// 30s reference cap the backend enforces anyway.
+const sliderMax = computed(() => {
+  if (sourceDuration.value > 0) return Math.max(30, Math.ceil(sourceDuration.value));
+  return 30;
+});
 const transcribing = ref(false);
 // Mirrors reverb::LANGUAGES in the backend; empty means auto-detect via ASR.
 const REFERENCE_LANGUAGES = ['de', 'en', 'es', 'fr', 'it', 'pl', 'pt'];
@@ -108,8 +158,8 @@ async function upload() {
     else config.path = value;
     if (transcript.value.trim()) config.transcript = transcript.value.trim();
     if (language.value.trim()) config.language = language.value.trim();
-    if (startSeconds.value > 0) config.startSeconds = String(startSeconds.value);
-    if (durationSeconds.value > 0 && durationSeconds.value < 30) config.durationSeconds = String(durationSeconds.value);
+    config.startSeconds = String(startSeconds.value);
+    config.durationSeconds = String(durationSeconds.value);
     const outcome = await props.store.uploadReference(config);
     feedback.value = { ok: true, message: outcome.summary };
     name.value = '';
@@ -224,8 +274,12 @@ async function test(item: VoiceReference) {
 
     <div class="row">
       <div class="field" style="flex: 3">
-        <label>{{ t(locale, 'referencesTrimStart') }} / {{ t(locale, 'referencesTrimDuration') }}</label>
-        <TrimSlider v-model:start="startSeconds" v-model:duration="durationSeconds" />
+        <label>
+          {{ t(locale, 'referencesTrimStart') }} / {{ t(locale, 'referencesTrimDuration') }}
+          <span v-if="sourceDuration > 0" class="trim__total">/ {{ sourceDuration.toFixed(1) }}s</span>
+          <span v-else-if="probing" class="trim__total">…</span>
+        </label>
+        <TrimSlider v-model:start="startSeconds" v-model:duration="durationSeconds" :max="sliderMax" />
       </div>
       <button class="primary" data-tour="ref-upload" :disabled="!canUpload" @click="upload">
         {{ uploading ? t(locale, 'referencesUploading') : t(locale, 'referencesUpload') }}
