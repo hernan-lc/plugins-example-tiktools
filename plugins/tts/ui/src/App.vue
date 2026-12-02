@@ -34,12 +34,37 @@ const engineBadge = computed(() => {
   return { cls: 'badge', key: 'engineIdle' };
 });
 
+function announceGuides(): void {
+  store.broker.announceGuides([
+    {
+      id: 'first-voice',
+      title: t(locale.value, 'fv1t').replace(/^Step 1: |^Paso 1: |^Passo 1: |^Étape 1 : |^第1步:|^ステップ1:/, ''),
+      description: t(locale.value, 'fv4b'),
+      steps: 4,
+    },
+    {
+      id: 'clone-voice',
+      title: t(locale.value, 'tourRefsTitle'),
+      description: t(locale.value, 'cv5b'),
+      steps: 5,
+    },
+  ]);
+}
+
 onMounted(() => {
+  // Catalog bridge: subscribe before announcing so a tour start requested
+  // while the frame loads is never lost (the announce is the ready signal).
+  store.broker.onTourStart((tourId) => {
+    if (tourId === 'first-voice') firstVoiceTour();
+    else if (tourId === 'clone-voice') cloneVoiceTour();
+  });
   // Reactive host following: the watcher delivers the current locale once
   // and again on every host language switch, so this page re-renders in the
   // new language without a reload. Theme rides the same channel.
   unwatchLocale = store.broker.watchLocale((host) => {
     locale.value = toLocale(host);
+    // The catalog stores copy, so it re-announces translated on every switch.
+    announceGuides();
   });
   unwatchTheme = store.broker.watchTheme((theme) => {
     document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
