@@ -53,9 +53,8 @@ async function run() {
 </script>
 
 <template>
-  <details class="card doctor">
-    <summary>{{ t(locale, 'doctorTitle') }}</summary>
-    <div class="row" style="margin-top: 10px">
+  <div class="doctor">
+    <div class="row">
       <button :disabled="running" @click="run">
         {{ running ? t(locale, 'doctorRunning') : t(locale, 'doctorRun') }}
       </button>
@@ -87,5 +86,5 @@ async function run() {
         </ol>
       </div>
     </template>
-  </details>
+  </div>
 </template>

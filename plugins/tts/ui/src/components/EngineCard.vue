@@ -56,8 +56,8 @@ const asrWorking = computed(() => asrStatus.value === 'downloading' || asrStatus
   <section class="card" data-tour="engine" :aria-label="t(locale, 'engineTitle')">
     <div class="card__head">
       <h2>{{ t(locale, 'engineTitle') }}</h2>
-      <span :class="badgeClass(engineStatus)" role="status">
-        {{ t(locale, statusKey(engineStatus)) }}<template v-if="enginePercent !== undefined && working"> {{ enginePercent }}%</template>
+      <span v-if="enginePercent !== undefined && working" class="badge badge--busy" role="status">
+        {{ enginePercent }}%
       </span>
     </div>
 

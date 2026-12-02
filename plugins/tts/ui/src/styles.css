@@ -295,7 +295,7 @@ button .btn-icon { pointer-events: none; }
   overflow-y: auto;
 }
 .modal {
-  width: min(560px, 100%);
+  width: min(680px, 100%);
   background: var(--tk-bg);
   border: 1px solid var(--tk-border);
   border-radius: 12px;
@@ -309,3 +309,28 @@ button .btn-icon { pointer-events: none; }
 }
 .modal__head h2 { margin: 0; font-size: 15px; }
 .modal .card { border: 0; padding: 0; background: transparent; }
+
+/* Doctor report inside the modal: compact table, wrapped steps. */
+.doctor { display: flex; flex-direction: column; gap: 12px; }
+.doctor table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.doctor th, .doctor td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--tk-border);
+}
+.doctor th { color: var(--tk-muted); font-weight: 500; }
+.doctor__steps {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--tk-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.doctor__steps li { margin-bottom: 4px; }
+
+/* The engine row keeps its button out of the select overlap at any width. */
+.row > button { align-self: flex-end; }
