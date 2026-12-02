@@ -56,6 +56,9 @@ body {
 .card__hint { color: var(--tk-muted); font-size: 12px; margin: 0; }
 
 .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.row > .field { min-width: 120px; flex: 1 1 120px; }
+.row > .field--narrow { min-width: 88px; flex: 0 1 110px; }
+.row > button { flex: none; }
 .row--center { align-items: center; }
 .field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px; min-width: 120px; }
 .field--narrow { flex: 0 1 90px; min-width: 76px; }
