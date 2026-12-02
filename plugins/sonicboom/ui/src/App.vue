@@ -348,20 +348,14 @@ export const SonicBoomApp = defineVueComponent<Record<string, never>>([], () => 
       catalog.value = []; providers.value = [];
       void loadCatalog(false);
     });
-    void broker
-      .getLocale()
-      .then((value) => {
-        locale.value = value === 'es' ? 'es' : 'en';
-      })
-      .catch(() => undefined);
-    void broker
-      .getTheme()
-      .then((value) => {
-        document.documentElement.dataset.theme = value === 'light' ? 'light' : 'dark';
-      })
-      .catch(() => {
-        document.documentElement.dataset.theme = 'dark';
-      });
+    // Reactive host following: re-render on host language switches and
+    // track the host theme without a reload (initial value included).
+    broker.watchLocale((value) => {
+      locale.value = value === 'es' ? 'es' : 'en';
+    });
+    broker.watchTheme((value) => {
+      document.documentElement.dataset.theme = value === 'light' ? 'light' : 'dark';
+    });
     void broker
       .getSettings()
       .then((values) => {

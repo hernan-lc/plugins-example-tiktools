@@ -247,11 +247,11 @@ function useTypedHost() {
 }
 
 onMounted(async () => {
-  try {
-    locale.value = await broker.getLocale();
-  } catch {
-    // Keep English when the host does not report a locale.
-  }
+  // Reactive host following: the watcher delivers the current locale once
+  // and again on every host language switch.
+  broker.watchLocale((value) => {
+    locale.value = value.toLowerCase().startsWith('es') ? 'es' : 'en';
+  });
   await loadStatus();
   await loadTeams();
   if (selectedTeam.value) await loadTeam();
