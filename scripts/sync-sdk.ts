@@ -3,7 +3,7 @@
  * checkout (`TIKTOOLS_APP_DIR`, or a sibling TikTools-app/Tiktok-Live-APPv3).
  * The package is not published to npm yet, so plugin UIs use this pinned copy.
  */
-import { cp, readFile, stat } from 'node:fs/promises';
+import { cp, mkdir, readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dir, '..');
@@ -25,4 +25,16 @@ for (const file of ['package.json', 'README.md', 'src/broker.ts', 'src/kit.css',
   await cp(join(source, file), join(target, file));
 }
 await cp(join(source, 'src', 'vue'), join(target, 'src', 'vue'), { recursive: true });
+
+// Bun installs `file:` dependencies as a copy, not a live link. Refresh that
+// copy when present so a build immediately after sync cannot keep using the
+// previous TrimSlider/broker implementation.
+const installed = join(root, 'node_modules', '@tiktools', 'plugin-ui');
+if (await stat(join(installed, 'package.json')).then((info) => info.isFile(), () => false)) {
+  await mkdir(join(installed, 'src'), { recursive: true });
+  for (const file of ['package.json', 'README.md', 'src/broker.ts', 'src/kit.css', 'src/tour.ts', 'src/icons.ts']) {
+    await cp(join(source, file), join(installed, file));
+  }
+  await cp(join(source, 'src', 'vue'), join(installed, 'src', 'vue'), { recursive: true });
+}
 console.log(`Vendored @tiktools/plugin-ui ${pkg.version} from ${source}`);

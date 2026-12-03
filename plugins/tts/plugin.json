@@ -1040,7 +1040,125 @@
         }
       ]
     }
+ ,
+    {
+      "id": "tts.audio-probe",
+      "version": 1,
+      "timeoutMs": 30000,
+      "title": {
+        "default": "Probe audio duration"
+      },
+      "description": {
+        "default": "Report the duration of a local or remote audio file without loading any engine, used to size the trim selection."
+      },
+      "tag": "asr",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": []
+    },
+    {
+      "id": "tts.audio-waveform",
+      "version": 1,
+      "timeoutMs": 60000,
+      "title": {
+        "default": "Compute audio waveform peaks"
+      },
+      "description": {
+        "default": "Decode audio and return normalized waveform peaks plus duration for the trim visualization."
+      },
+      "tag": "asr",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": []
+    },
+    {
+      "id": "tts.audio-preview",
+      "version": 1,
+      "timeoutMs": 60000,
+      "title": {
+        "default": "Preview trimmed audio"
+      },
+      "description": {
+        "default": "Decode and trim audio, returning a base64 WAV so the interface can play exactly the selected region."
+      },
+      "tag": "asr",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": []
+    },
+    {
+      "id": "tts.model-delete",
+      "version": 1,
+      "timeoutMs": 30000,
+      "title": {
+        "default": "Delete cached models"
+      },
+      "description": {
+        "default": "Delete the downloaded model files of one provider or the ASR runtime from the plugin data directory. Loaded engines keep running from memory."
+      },
+      "tag": "tts",
+      "requiredCapabilities": [
+        "tts"
+      ],
+      "fields": [
+        {
+          "key": "target",
+          "label": {
+            "default": "Model target"
+          },
+          "kind": "select",
+          "value": "supertonic",
+          "options": [
+            {
+              "value": "supertonic"
+            },
+            {
+              "value": "reverb-tts"
+            },
+            {
+              "value": "asr"
+            }
+          ]
+        }
+      ]
+    }
   ],
+  "settings": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "title": "TTS provider",
+          "description": "Active speech provider selected in the plugin page.",
+          "default": "supertonic",
+          "enum": [
+            "supertonic",
+            "reverb-tts"
+          ]
+        },
+        "autoPrepare": {
+          "type": "boolean",
+          "title": "Load automatically",
+          "description": "Prepare every model that is already downloaded when the plugin page opens. Models that are not cached are never downloaded automatically.",
+          "default": false
+        }
+      }
+    },
+    "uiHints": {
+      "fields": {
+        "provider": {
+          "advanced": true
+        },
+        "autoPrepare": {
+          "advanced": true
+        }
+      }
+    }
+  },
   "templates": [
     {
       "templateVersion": 1,

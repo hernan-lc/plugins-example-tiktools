@@ -7,7 +7,6 @@ import { useTts } from './use-tts.ts';
 import EngineCard from './components/EngineCard.vue';
 import TesterCard from './components/TesterCard.vue';
 import ReferencesCard from './components/ReferencesCard.vue';
-import PlaybackCard from './components/PlaybackCard.vue';
 import DoctorCard from './components/DoctorCard.vue';
 
 /**
@@ -18,7 +17,7 @@ import DoctorCard from './components/DoctorCard.vue';
  * it reaches the host only through the broker.
  */
 const store = useTts();
-const { engine, asr, references, liveProgress, bootError, busy } = store;
+const { engine, references, bootError } = store;
 const locale = ref<Locale>('en');
 const tab = ref<'voice' | 'references' | 'engine'>('voice');
 const doctorOpen = ref(false);
@@ -28,10 +27,10 @@ let unwatchTheme: (() => void) | undefined;
 const engineReady = computed(() => engine.value?.ready === true);
 const engineBadge = computed(() => {
   const status = engine.value?.preparation.status;
-  if (engineReady.value) return { cls: 'badge badge--ready', key: 'engineReady' };
-  if (status === 'downloading' || status === 'loading') return { cls: 'badge badge--busy', key: status === 'downloading' ? 'engineDownloading' : 'engineLoading' };
-  if (status === 'failed') return { cls: 'badge badge--failed', key: 'engineFailed' };
-  return { cls: 'badge', key: 'engineIdle' };
+  if (engineReady.value) return { state: 'ready', key: 'engineReady' as const };
+  if (status === 'downloading' || status === 'loading') return { state: 'downloading', key: (status === 'downloading' ? 'engineDownloading' : 'engineLoading') as 'engineDownloading' | 'engineLoading' };
+  if (status === 'failed') return { state: 'failed', key: 'engineFailed' as const };
+  return { state: 'idle', key: 'engineIdle' as const };
 });
 
 function announceGuides(): void {
@@ -154,13 +153,30 @@ function openTour(): void {
 <template>
   <main class="page">
     <header class="page__head">
-      <h1>{{ t(locale, 'appTitle') }}</h1>
-      <span :class="engineBadge.cls" role="status">{{ t(locale, engineBadge.key) }}</span>
+      <div class="page__brand">
+        <span class="dot dot--red" />
+        <h1>{{ t(locale, 'appTitle') }}</h1>
+        <span class="panel__tag">OP-TTS // DECK</span>
+        <span :class="['chip', `chip--${engineBadge.state}`]" role="status">{{ t(locale, engineBadge.key) }}</span>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button
+          v-for="entry in (['voice', 'references', 'engine'] as const)"
+          :key="entry"
+          type="button"
+          role="tab"
+          :aria-selected="tab === entry"
+          :class="['tabs__tab', { 'tabs__tab--active': tab === entry }]"
+          @click="tab = entry"
+        >
+          {{ t(locale, entry === 'voice' ? 'tabVoice' : entry === 'references' ? 'tabReferences' : 'tabEngine') }}
+        </button>
+      </nav>
       <div class="page__actions">
-        <button class="page__guide" type="button" @click="doctorOpen = true">
+        <button class="btn-ghost" type="button" @click="doctorOpen = true">
           <span class="btn-icon" v-html="stethoscopeIcon" />{{ t(locale, 'doctorOpen') }}
         </button>
-        <button class="page__guide" type="button" @click="openTour">
+        <button class="btn-ghost" type="button" @click="openTour">
           <span class="btn-icon" v-html="guideIcon" />{{ t(locale, 'guideStart') }}
         </button>
       </div>
@@ -173,24 +189,10 @@ function openTour(): void {
       {{ bootError }}
     </p>
 
-    <nav class="tabs" role="tablist">
-      <button
-        v-for="entry in (['voice', 'references', 'engine'] as const)"
-        :key="entry"
-        type="button"
-        role="tab"
-        :aria-selected="tab === entry"
-        :class="['tabs__tab', { 'tabs__tab--active': tab === entry }]"
-        @click="tab = entry"
-      >
-        {{ t(locale, entry === 'voice' ? 'tabVoice' : entry === 'references' ? 'tabReferences' : 'tabEngine') }}
-      </button>
-    </nav>
-
     <template v-if="tab === 'voice'">
-      <div v-if="!engineReady && engine" class="notice">
-        {{ t(locale, 'voiceNeedsEngine') }}
-        <button type="button" @click="tab = 'engine'">{{ t(locale, 'goToEngine') }}</button>
+      <div v-if="!engineReady && engine" class="notice notice--warn">
+        <span>⚡ {{ t(locale, 'voiceNeedsEngine') }}</span>
+        <button class="btn-ghost" type="button" @click="tab = 'engine'">{{ t(locale, 'goToEngine') }} →</button>
       </div>
       <TesterCard
         :locale="locale"
@@ -198,7 +200,6 @@ function openTour(): void {
         :references="references"
         :store="store"
       />
-      <PlaybackCard :locale="locale" :store="store" />
     </template>
 
     <ReferencesCard
@@ -211,10 +212,6 @@ function openTour(): void {
     <EngineCard
       v-if="tab === 'engine'"
       :locale="locale"
-      :engine="engine"
-      :asr="asr"
-      :live-progress="liveProgress"
-      :busy="busy"
       :store="store"
     />
 

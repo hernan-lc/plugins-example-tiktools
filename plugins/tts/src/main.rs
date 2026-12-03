@@ -12,6 +12,7 @@
 //! the plugin data directory and playback is delegated to TikTools through
 //! an `audio-play` host intent.
 
+use std::collections::HashMap;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -75,6 +76,10 @@ impl LoadedEngine {
     }
 }
 
+/// Preparation progress state machine. Residency is separate: every engine
+/// that finishes loading moves into the `engines` map and stays available, so
+/// supertonic (chat) and reverb-tts (special events) can serve speech without
+/// reloading. Only one preparation runs at a time; others wait their turn.
 #[derive(Clone, Default)]
 enum EngineState {
     #[default]
@@ -86,7 +91,9 @@ enum EngineState {
     Loading {
         provider: String,
     },
-    Ready(LoadedEngine),
+    Ready {
+        provider: String,
+    },
     Failed {
         provider: String,
         error: String,
@@ -97,8 +104,8 @@ fn state_provider(state: &EngineState) -> Option<&str> {
     match state {
         EngineState::Downloading { provider, .. }
         | EngineState::Loading { provider }
+        | EngineState::Ready { provider }
         | EngineState::Failed { provider, .. } => Some(provider),
-        EngineState::Ready(engine) => Some(engine.provider_id()),
         EngineState::Idle => None,
     }
 }
@@ -118,6 +125,8 @@ enum AsrState {
 #[derive(Default)]
 struct LocalTtsPlugin {
     state: Arc<Mutex<EngineState>>,
+    engines: Arc<Mutex<HashMap<String, LoadedEngine>>>,
+    prepare_turn: Arc<Mutex<()>>,
     asr_state: Arc<Mutex<AsrState>>,
     audio: AudioEngine,
     data_dir: Option<PathBuf>,
@@ -148,6 +157,9 @@ impl Plugin for LocalTtsPlugin {
             Some("tts.audio-stop") => self.stop_audio(),
             Some("tts.audio-download") => self.audio_download(call.config()),
             Some("tts.audio-probe") => self.audio_probe(call.config()),
+            Some("tts.audio-waveform") => self.audio_waveform(call.config()),
+            Some("tts.audio-preview") => self.audio_preview(call.config()),
+            Some("tts.model-delete") => self.model_delete(call.config()),
             Some("tts.audio-convert") => self.audio_convert(call.config()),
             Some("tts.asr-prepare") => self.asr_prepare(),
             Some("tts.asr-status") => self.asr_status(),
@@ -208,22 +220,25 @@ impl LocalTtsPlugin {
     fn prepare(&mut self, call: &ActionCall) -> PluginResult<ActionResult> {
         let provider = provider_name(call.config(), "supertonic")?;
         self.start_preparation(&provider)?;
-        match self.engine_state()? {
-            EngineState::Ready(engine) if engine.provider_id() == provider => {
+        let resident = self
+            .engines
+            .lock()
+            .map_err(|_| PluginError::other("engines lock poisoned"))?
+            .get(provider.as_str())
+            .cloned();
+        match resident {
+            Some(engine) => {
                 Ok(ActionResult::summary("Local TTS is ready").result(json!({
                     "ready": true,
                     "provider": engine.provider_id(),
                     "voices": engine.voices(),
                 })))
             }
-            EngineState::Failed {
-                provider: failed_provider,
-                error,
-            } if failed_provider == provider => Err(PluginError::other(format!(
-                "model preparation failed: {error}"
-            ))),
-            state => Ok(ActionResult::summary(preparation_summary(&state))
-                .result(preparation_result(&state))),
+            None => {
+                let state = self.engine_state()?;
+                Ok(ActionResult::summary(preparation_summary(&state))
+                    .result(preparation_result(&state)))
+            }
         }
     }
 
@@ -242,25 +257,40 @@ impl LocalTtsPlugin {
             .unwrap_or_default();
         let cached = provider_models_cached(requested_provider.as_str(), &model_dir);
         let state = self.engine_state()?;
-        let provider_matches = state_provider(&state) == Some(requested_provider.as_str());
-        let ready = provider_matches && matches!(state, EngineState::Ready(_));
-        let reported_state = if provider_matches {
-            &state
+        let engines = self
+            .engines
+            .lock()
+            .map_err(|_| PluginError::other("engines lock poisoned"))?;
+        let resident = engines.get(requested_provider.as_str());
+        let ready = resident.is_some();
+        let provider_preparing = state_provider(&state) == Some(requested_provider.as_str())
+            && matches!(
+                state,
+                EngineState::Downloading { .. } | EngineState::Loading { .. } | EngineState::Failed { .. }
+            );
+        let reported_state = if provider_preparing {
+            state.clone()
+        } else if ready {
+            EngineState::Ready {
+                provider: requested_provider.clone(),
+            }
         } else {
-            &EngineState::Idle
+            EngineState::Idle
         };
-        let voices = match &state {
-            EngineState::Ready(engine) if provider_matches => engine
-                .voices()
-                .into_iter()
-                .map(Value::String)
-                .collect::<Vec<_>>(),
-            _ => Vec::new(),
-        };
+        let voices = resident
+            .map(|engine| {
+                engine
+                    .voices()
+                    .into_iter()
+                    .map(Value::String)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        drop(engines);
         Ok(ActionResult::summary(if ready {
             "Local TTS is ready".to_owned()
         } else {
-            preparation_summary(reported_state)
+            preparation_summary(&reported_state)
         })
         .result(json!({
             "provider": requested_provider,
@@ -270,7 +300,7 @@ impl LocalTtsPlugin {
             "modelDir": model_dir,
             "generatedDir": generated_dir,
             "generatedFiles": generated_files,
-            "preparation": preparation_result(reported_state),
+            "preparation": preparation_result(&reported_state),
         })))
     }
 
@@ -362,10 +392,25 @@ impl LocalTtsPlugin {
         let cached = provider_models_cached(provider.as_str(), &self.data_dir()?.join("models"));
         let ready_deadline = Instant::now() + Duration::from_secs(20);
         let engine = loop {
+            if let Some(engine) = self
+                .engines
+                .lock()
+                .map_err(|_| PluginError::other("engines lock poisoned"))?
+                .get(provider.as_str())
+                .cloned()
+            {
+                break engine;
+            }
             match self.engine_state()? {
-                EngineState::Ready(engine) if engine.provider_id() == provider => break engine,
                 EngineState::Downloading { provider: active, .. } | EngineState::Loading { provider: active }
                     if active == provider && cached && Instant::now() < ready_deadline =>
+                {
+                    thread::sleep(Duration::from_millis(200));
+                }
+                // Another provider is preparing: this one is queued behind it,
+                // so keep waiting within the same deadline.
+                EngineState::Downloading { .. } | EngineState::Loading { .. }
+                    if cached && Instant::now() < ready_deadline =>
                 {
                     thread::sleep(Duration::from_millis(200));
                 }
@@ -439,6 +484,96 @@ impl LocalTtsPlugin {
         Ok(
             ActionResult::summary(format!("Audio duration {:.1}s", seconds)).result(json!({
                 "duration": seconds,
+            })),
+        )
+    }
+
+    /// Decode once and return normalized waveform peaks plus the real source
+    /// duration; the trim visualization draws this instead of a blind ruler.
+    fn audio_waveform(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        let input = self.resolve_audio_input(config)?;
+        let cleanup_download = optional_string(config, "url").is_some();
+        let decoded = audioio::decode_and_resample(&input, 0.0, None);
+        if cleanup_download {
+            let _ = fs::remove_file(&input);
+        }
+        let decoded =
+            decoded.map_err(|error| PluginError::other(format!("audio waveform failed: {error}")))?;
+        let peaks = audioio::waveform_peaks(&decoded.samples, 240);
+        Ok(
+            ActionResult::summary(format!("Waveform {:.1}s", decoded.source_duration)).result(json!({
+                "duration": decoded.source_duration,
+                "sampleRate": decoded.sample_rate,
+                "peaks": peaks,
+            })),
+        )
+    }
+
+    /// Decode and trim the exact selected region, returning a base64 PCM WAV
+    /// so the interface can play what the reference will actually contain.
+    fn audio_preview(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        let input = self.resolve_audio_input(config)?;
+        let cleanup_download = optional_string(config, "url").is_some();
+        let start = optional_f64(config, "startSeconds").unwrap_or(0.0);
+        let duration = optional_f64(config, "durationSeconds");
+        let decoded = audioio::decode_and_resample(&input, start, duration);
+        if cleanup_download {
+            let _ = fs::remove_file(&input);
+        }
+        let decoded =
+            decoded.map_err(|error| PluginError::other(format!("audio preview failed: {error}")))?;
+        let wav = audioio::encode_wav_pcm16(&decoded.samples, decoded.sample_rate);
+        Ok(ActionResult::summary("Preview rendered").result(json!({
+            "wavBase64": base64_encode(&wav),
+            "bytes": wav.len(),
+            "sampleRate": decoded.sample_rate,
+            "duration": decoded.samples.len() as f64 / f64::from(decoded.sample_rate),
+        })))
+    }
+
+    /// Delete the downloaded model files of one provider or the ASR runtime.
+    /// This only removes the on-disk cache: an engine already loaded keeps
+    /// running from memory, and the next prepare downloads the files again.
+    fn model_delete(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
+        let target = optional_string(config, "target")
+            .ok_or_else(|| PluginError::invalid_request("model-delete needs a target"))?;
+        let model_dir = self.data_dir()?.join("models");
+        let removed = match target.as_str() {
+            "supertonic" => {
+                // Supertonic files live flat in the models root; the asr/ and
+                // reverb-tts/ subdirectories belong to the other runtimes.
+                let mut count = 0_u64;
+                if let Ok(entries) = fs::read_dir(&model_dir) {
+                    for entry in entries.flatten() {
+                        let path = entry.path();
+                        if path.is_file() && fs::remove_file(&path).is_ok() {
+                            count += 1;
+                        }
+                    }
+                }
+                count
+            }
+            "reverb-tts" | "asr" => {
+                let dir = model_dir.join(&target);
+                if dir.is_dir() {
+                    fs::remove_dir_all(&dir).map_err(|error| {
+                        PluginError::other(format!("could not delete {target} models: {error}"))
+                    })?;
+                    1
+                } else {
+                    0
+                }
+            }
+            other => {
+                return Err(PluginError::invalid_request(format!(
+                    "unsupported model target '{other}'; use supertonic, reverb-tts or asr"
+                )))
+            }
+        };
+        Ok(
+            ActionResult::summary(format!("Deleted {target} model cache")).result(json!({
+                "target": target,
+                "removed": removed,
             })),
         )
     }
@@ -622,7 +757,7 @@ impl LocalTtsPlugin {
                     "provider": provider,
                     "cached": cached,
                     "active": active,
-                    "ready": active && matches!(&engine_state, EngineState::Ready(_)),
+                    "ready": self.engines.lock().map(|engines| engines.contains_key(provider)).unwrap_or(false),
                 })
             })
             .collect::<Vec<_>>();
@@ -772,10 +907,16 @@ impl LocalTtsPlugin {
         self.start_preparation(provider)?;
         let deadline = Instant::now() + timeout;
         loop {
+            if let Some(engine) = self
+                .engines
+                .lock()
+                .map_err(|_| PluginError::other("engines lock poisoned"))?
+                .get(provider)
+                .cloned()
+            {
+                return Ok(engine);
+            }
             match self.engine_state()? {
-                EngineState::Ready(engine) if engine.provider_id() == provider => {
-                    return Ok(engine)
-                }
                 EngineState::Failed {
                     provider: failed,
                     error,
@@ -1098,19 +1239,26 @@ impl LocalTtsPlugin {
     }
 
     fn start_preparation(&mut self, provider: &str) -> PluginResult<()> {
-        let mut state = self
-            .state
+        validate_provider(provider)?;
+        if self
+            .engines
             .lock()
-            .map_err(|_| PluginError::other("engine state lock poisoned"))?;
-        if let Some(active) = state_provider(&state) {
-            if active == provider {
+            .map_err(|_| PluginError::other("engines lock poisoned"))?
+            .contains_key(provider)
+        {
+            return Ok(());
+        }
+        {
+            let state = self
+                .state
+                .lock()
+                .map_err(|_| PluginError::other("engine state lock poisoned"))?;
+            if state_provider(&state) == Some(provider)
+                && matches!(*state, EngineState::Downloading { .. } | EngineState::Loading { .. })
+            {
                 return Ok(());
             }
-            return Err(PluginError::invalid_request(format!(
-                "provider '{active}' is already active in this plugin process; restart the plugin to switch providers"
-            )));
         }
-        validate_provider(provider)?;
         let base_model_dir = self.data_dir()?.join("models");
         let model_dir = if provider == reverb::PROVIDER_ID {
             base_model_dir.join("reverb-tts")
@@ -1119,16 +1267,29 @@ impl LocalTtsPlugin {
         };
         let provider_owned = provider.to_owned();
         let worker_state = Arc::clone(&self.state);
-        *state = EngineState::Downloading {
-            provider: provider.to_owned(),
-            progress: 0.0,
-        };
-        drop(state);
+        let worker_engines = Arc::clone(&self.engines);
+        let turn = Arc::clone(&self.prepare_turn);
         let spawn_result = thread::Builder::new()
             .name(format!("tts-{provider}-preparation"))
             .spawn(move || {
+                // Serialize preparations: a second provider waits here until
+                // the first one finishes downloading and loading, so both can
+                // be resident without racing each other's progress state.
+                let _turn = turn.lock();
+                // Another worker may have loaded this provider while we waited.
+                if let Ok(engines) = worker_engines.lock() {
+                    if engines.contains_key(provider_owned.as_str()) {
+                        return;
+                    }
+                }
                 let progress_state = Arc::clone(&worker_state);
                 let progress_provider = provider_owned.clone();
+                if let Ok(mut state) = worker_state.lock() {
+                    *state = EngineState::Downloading {
+                        provider: provider_owned.clone(),
+                        progress: 0.0,
+                    };
+                }
                 let result = if provider_owned == reverb::PROVIDER_ID {
                     reverb::ensure_models(&model_dir, move |progress| {
                         if let Ok(mut state) = progress_state.lock() {
@@ -1165,8 +1326,13 @@ impl LocalTtsPlugin {
                 };
                 match result {
                     Ok(engine) => {
+                        if let Ok(mut engines) = worker_engines.lock() {
+                            engines.insert(provider_owned.clone(), engine);
+                        }
                         if let Ok(mut state) = worker_state.lock() {
-                            *state = EngineState::Ready(engine);
+                            *state = EngineState::Ready {
+                                provider: provider_owned.clone(),
+                            };
                         }
                     }
                     Err(error) => {
@@ -1181,6 +1347,7 @@ impl LocalTtsPlugin {
         }
         Ok(())
     }
+
     fn data_dir(&self) -> PluginResult<PathBuf> {
         self.data_dir
             .clone()
@@ -1288,12 +1455,8 @@ fn select_progress_report(
     if let AsrState::Failed(error) = asr {
         return Some(("failed", None, format!("ASR preparation failed: {error}")));
     }
-    if let EngineState::Ready(engine) = engine {
-        return Some((
-            "ready",
-            Some(1.0),
-            format!("{} model is ready", engine.provider_id()),
-        ));
+    if let EngineState::Ready { provider } = engine {
+        return Some(("ready", Some(1.0), format!("{provider} model is ready")));
     }
     if matches!(asr, AsrState::Ready(_)) {
         return Some(("ready", Some(1.0), "ASR model is ready".to_owned()));
@@ -1309,7 +1472,7 @@ fn preparation_summary(state: &EngineState) -> String {
             progress = progress * 100.0
         ),
         EngineState::Loading { provider } => format!("loading {provider} model"),
-        EngineState::Ready(engine) => format!("{} model is ready", engine.provider_id()),
+        EngineState::Ready { provider } => format!("{provider} model is ready"),
         EngineState::Failed { provider, error } => {
             format!("{provider} model preparation failed: {error}")
         }
@@ -1323,12 +1486,12 @@ fn preparation_result(state: &EngineState) -> Value {
             EngineState::Idle => "idle",
             EngineState::Downloading { .. } => "downloading",
             EngineState::Loading { .. } => "loading",
-            EngineState::Ready(_) => "ready",
+            EngineState::Ready { .. } => "ready",
             EngineState::Failed { .. } => "failed",
         },
         "progress": match state {
             EngineState::Downloading { progress, .. } => Some(*progress),
-            EngineState::Ready(_) => Some(1.0),
+            EngineState::Ready { .. } => Some(1.0),
             _ => None,
         },
         "error": match state {
@@ -1539,6 +1702,22 @@ fn optional_f32(config: &Map<String, Value>, key: &str) -> Option<f32> {
         Value::String(value) => value.parse().ok(),
         _ => None,
     })
+}
+
+fn base64_encode(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let a = u32::from(chunk[0]);
+        let b = u32::from(*chunk.get(1).unwrap_or(&0));
+        let c = u32::from(*chunk.get(2).unwrap_or(&0));
+        let value = (a << 16) | (b << 8) | c;
+        out.push(ALPHABET[(value >> 18) as usize & 63] as char);
+        out.push(ALPHABET[(value >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { ALPHABET[(value >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { ALPHABET[value as usize & 63] as char } else { '=' });
+    }
+    out
 }
 
 fn write_wav(generated_dir: &Path, bytes: &[u8]) -> PluginResult<PathBuf> {

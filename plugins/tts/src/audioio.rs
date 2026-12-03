@@ -169,6 +169,58 @@ pub fn probe_audio_duration(path: &Path) -> Result<f64> {
     Ok(converted.source_duration)
 }
 
+/// Encode mono f32 samples as a 16-bit PCM WAV so the interface can preview
+/// exactly the trimmed region in a plain audio element.
+pub fn encode_wav_pcm16(samples: &[f32], sample_rate: u32) -> Vec<u8> {
+    let data_bytes = (samples.len() * 2) as u32;
+    let mut wav = Vec::with_capacity(44 + data_bytes as usize);
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + data_bytes).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&16_u32.to_le_bytes());
+    wav.extend_from_slice(&1_u16.to_le_bytes());
+    wav.extend_from_slice(&1_u16.to_le_bytes());
+    wav.extend_from_slice(&sample_rate.to_le_bytes());
+    wav.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+    wav.extend_from_slice(&2_u16.to_le_bytes());
+    wav.extend_from_slice(&16_u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&data_bytes.to_le_bytes());
+    for sample in samples {
+        let clamped = sample.clamp(-1.0, 1.0);
+        let value = (clamped * f32::from(i16::MAX)) as i16;
+        wav.extend_from_slice(&value.to_le_bytes());
+    }
+    wav
+}
+
+/// Reduce mono samples to normalized peak buckets for the waveform display.
+/// Each bucket is the loudest absolute amplitude in its slice, scaled so the
+/// loudest bucket of the file is 1.0 — silence stays a flat line at 0.
+pub fn waveform_peaks(samples: &[f32], buckets: usize) -> Vec<f32> {
+    if samples.is_empty() || buckets == 0 {
+        return Vec::new();
+    }
+    let mut peaks = Vec::with_capacity(buckets);
+    let chunk = samples.len().max(1) as f64 / buckets as f64;
+    let mut loudest = 0.0_f32;
+    for index in 0..buckets {
+        let start = (index as f64 * chunk) as usize;
+        let end = (((index + 1) as f64 * chunk) as usize).min(samples.len());
+        let peak = samples[start..end.max(start + 1).min(samples.len())]
+            .iter()
+            .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+        peaks.push(peak);
+        loudest = loudest.max(peak);
+    }
+    if loudest > 0.0 {
+        for peak in &mut peaks {
+            *peak /= loudest;
+        }
+    }
+    peaks
+}
+
 /// Decode the first audio track, mix it to mono, trim it, and resample to 24 kHz.
 pub fn decode_and_resample(
     path: &Path,
@@ -330,6 +382,33 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn wav_encoder_writes_a_valid_pcm_header() {
+        let samples = vec![0.0_f32, 0.5, -0.5, 1.0];
+        let wav = encode_wav_pcm16(&samples, 24_000);
+        assert_eq!(&wav[0..4], b"RIFF");
+        assert_eq!(&wav[8..12], b"WAVE");
+        assert_eq!(u32::from_le_bytes(wav[24..28].try_into().unwrap()), 24_000);
+        assert_eq!(u16::from_le_bytes(wav[34..36].try_into().unwrap()), 16);
+        assert_eq!(wav.len(), 44 + samples.len() * 2);
+        // A full-scale sample lands at i16::MAX without wrapping.
+        let last = i16::from_le_bytes([wav[wav.len() - 2], wav[wav.len() - 1]]);
+        assert_eq!(last, i16::MAX);
+    }
+
+    #[test]
+    fn waveform_peaks_normalize_to_the_loudest_bucket() {
+        let mut samples = vec![0.0_f32; 1000];
+        samples[100] = 0.5;
+        samples[900] = -1.0;
+        let peaks = waveform_peaks(&samples, 10);
+        assert_eq!(peaks.len(), 10);
+        assert!((peaks[9] - 1.0).abs() < 0.001);
+        assert!((peaks[1] - 0.5).abs() < 0.001);
+        assert_eq!(peaks[5], 0.0);
+        assert!(waveform_peaks(&[], 10).is_empty());
+    }
+
     fn probes_wav_duration_from_container_metadata() {
         let path = std::env::temp_dir().join(format!(
             "tts-probe-test-{}.wav",

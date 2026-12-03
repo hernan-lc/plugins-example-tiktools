@@ -29,7 +29,11 @@ export function useTts() {
   const broker = new PluginBroker();
   const transport = broker.transport();
   const provider: Ref<'supertonic' | 'reverb-tts'> = ref('supertonic');
-  const engine = ref<EngineStatus | null>(null);
+  const engines = ref<Record<'supertonic' | 'reverb-tts', EngineStatus | null>>({
+    supertonic: null,
+    'reverb-tts': null,
+  });
+  const engine = computed(() => engines.value[provider.value]);
   const asr = ref<AsrStatus | null>(null);
   const references = ref<VoiceReference[]>([]);
   const liveProgress = ref<LiveProgress | null>(null);
@@ -60,13 +64,17 @@ export function useTts() {
     if (disposed || document.hidden) return;
     const generation = epoch;
     try {
-      const [engineOutcome, asrOutcome, referencesOutcome] = await Promise.all([
-        broker.executeAction('tts.status', { provider: provider.value }) as Promise<ActionOutcome>,
+      const [supertonicOutcome, reverbOutcome, asrOutcome, referencesOutcome] = await Promise.all([
+        broker.executeAction('tts.status', { provider: 'supertonic' }) as Promise<ActionOutcome>,
+        broker.executeAction('tts.status', { provider: 'reverb-tts' }) as Promise<ActionOutcome>,
         broker.executeAction('tts.asr-status', {}) as Promise<ActionOutcome>,
         broker.executeAction('tts.reference-list', {}) as Promise<ActionOutcome>,
       ]);
       if (disposed || generation !== epoch) return;
-      engine.value = readEngineStatus(engineOutcome.result);
+      engines.value = {
+        supertonic: readEngineStatus(supertonicOutcome.result),
+        'reverb-tts': readEngineStatus(reverbOutcome.result),
+      };
       asr.value = readAsrStatus(asrOutcome.result);
       references.value = readReferences(referencesOutcome.result);
       bootError.value = '';
@@ -132,9 +140,7 @@ export function useTts() {
   }
 
   const autoPrepare = ref(false);
-  const autoPrepareAsr = ref(false);
   let autoPrepareArmed = true;
-  let autoPrepareAsrArmed = true;
   const settingsValues: Record<string, unknown> = {};
   let settingsLoaded = false;
 
@@ -167,42 +173,36 @@ export function useTts() {
     await persistSettings({ autoPrepare: enabled });
     if (enabled) {
       autoPrepareArmed = true;
-      maybeAutoPrepare();
+      maybeAutoPrepareAll();
     }
   }
 
-  async function setAutoPrepareAsr(enabled: boolean): Promise<void> {
-    autoPrepareAsr.value = enabled;
-    await persistSettings({ autoPrepareAsr: enabled });
-    if (enabled) {
-      autoPrepareAsrArmed = true;
-      maybeAutoPrepareAsr();
-    }
+  async function deleteModels(target: 'supertonic' | 'reverb-tts' | 'asr'): Promise<void> {
+    await execute('tts.model-delete', { target });
+    await refresh();
   }
 
-  /// Auto-preload: when the user opted in, the first engine status that is
-  /// not ready triggers prepare once per page load — never loops on failure.
-  function maybeAutoPrepare(): void {
+  /// Auto-preload: one switch covers every runtime. What gets loaded is
+  /// whatever is already on disk — a model that was never downloaded is
+  /// never fetched automatically; the way to opt a model out is deleting it.
+  /// Runs once per page load, never loops on failure.
+  function maybeAutoPrepareAll(): void {
     if (!autoPrepareArmed || !autoPrepare.value) return;
-    const state = engine.value?.preparation.status;
-    if (state === 'idle' || state === 'failed') {
-      autoPrepareArmed = false;
-      void prepareEngine();
+    autoPrepareArmed = false;
+    // Every cached provider preloads: the backend keeps both resident and
+    // serializes the preparations, so supertonic can serve chat while reverb
+    // stays warm for special events.
+    for (const id of ['supertonic', 'reverb-tts'] as const) {
+      const status = engines.value[id];
+      const state = status?.preparation.status;
+      if (status?.cached === true && (state === 'idle' || state === 'failed')) {
+        void execute('tts.prepare', { provider: id }).catch(() => {});
+      }
     }
-  }
-
-  function maybeAutoPrepareAsr(): void {
-    if (!autoPrepareAsrArmed || !autoPrepareAsr.value) return;
-    const state = asr.value?.preparation.status;
-    if (state === 'idle' || state === 'failed') {
-      autoPrepareAsrArmed = false;
+    const asrState = asr.value?.preparation.status;
+    if (asr.value?.cached === true && (asrState === 'idle' || asrState === 'failed')) {
       void prepareAsr();
     }
-  }
-
-  function maybeAutoPrepareAll(): void {
-    maybeAutoPrepare();
-    maybeAutoPrepareAsr();
   }
 
   function start() {
@@ -234,8 +234,7 @@ export function useTts() {
       .then((values) => {
         Object.assign(settingsValues, values ?? {});
         settingsLoaded = true;
-        autoPrepare.value = values?.autoPrepare === true;
-        autoPrepareAsr.value = values?.autoPrepareAsr === true;
+        autoPrepare.value = values?.autoPrepare === true || values?.autoPrepareAsr === true;
         if (values?.provider === 'supertonic' || values?.provider === 'reverb-tts') {
           provider.value = values.provider;
         }
@@ -262,6 +261,7 @@ export function useTts() {
     transport,
     provider,
     engine,
+    engines,
     asr,
     references,
     liveProgress,
@@ -270,9 +270,8 @@ export function useTts() {
     busy,
     execute,
     autoPrepare,
-    autoPrepareAsr,
     setAutoPrepare,
-    setAutoPrepareAsr,
+    deleteModels,
     setProvider,
     refresh,
     prepareEngine,
