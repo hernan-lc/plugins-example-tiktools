@@ -234,7 +234,11 @@ impl ReverbEngine {
             }
         };
 
-        let normalized = normalize_text_for_reverb(&request.text, &request.language)?;
+        let normalized = normalize_text_for_reverb(
+        &request.text,
+        &request.language,
+        request.currency.as_deref(),
+    )?;
         let prepared = text::prepare_text(&normalized);
         if prepared.is_empty() {
             return Err(anyhow!("text cannot be empty"));
@@ -281,13 +285,18 @@ impl ReverbEngine {
     }
 }
 
-fn normalize_text_for_reverb(text: &str, language: &str) -> Result<String> {
+fn normalize_text_for_reverb(
+    text: &str,
+    language: &str,
+    currency: Option<&str>,
+) -> Result<String> {
     let Ok(locale) = language.parse::<SpeechLocale>() else {
         // textintel does not currently cover Italian or Polish; Reverb supports
         // them, so use the already Unicode-normalized source text there.
         return Ok(text.to_owned());
     };
     let mut options = SpeechOptions::new(locale);
+    options.default_currency = currency.map(str::to_owned);
     options.max_input_chars = crate::engine::MAX_TEXT_CHARS;
     options.max_spans = crate::engine::MAX_TEXT_CHARS;
     options.decode_obfuscation = true;
@@ -386,13 +395,13 @@ mod tests {
 
     #[test]
     fn normalizes_spanish_numbers() {
-        let text = normalize_text_for_reverb("Tengo 12 libros.", "es").unwrap();
+        let text = normalize_text_for_reverb("Tengo 12 libros.", "es", None).unwrap();
         assert!(text.contains("doce"), "unexpected normalized text: {text}");
     }
 
     #[test]
     fn keeps_unsupported_reverb_language_text() {
-        assert_eq!(normalize_text_for_reverb("Ciao.", "it").unwrap(), "Ciao.");
+        assert_eq!(normalize_text_for_reverb("Ciao.", "it", None).unwrap(), "Ciao.");
     }
 
     #[test]

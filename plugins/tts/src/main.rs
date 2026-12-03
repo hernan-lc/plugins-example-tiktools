@@ -441,8 +441,12 @@ impl LocalTtsPlugin {
             })
             .unwrap_or_else(|| "en".to_owned());
 
+        let currency = optional_string(config, "currency")
+            .map(|value| value.trim().to_ascii_uppercase())
+            .filter(|value| !value.is_empty());
         let request = SynthesisRequest {
             text,
+            currency,
             language,
             voice,
             inference_steps,

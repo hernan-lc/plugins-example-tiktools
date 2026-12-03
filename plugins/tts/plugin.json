@@ -1192,6 +1192,12 @@
               "default": "Language"
             },
             "default": "en"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "Optional ISO 4217 code (e.g. USD, MXN, EUR) used to verbalize ambiguous currency symbols like $50. Empty preserves the source text.",
+            "maxLength": 3
           }
         },
         "required": [

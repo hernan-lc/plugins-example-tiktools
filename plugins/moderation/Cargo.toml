@@ -24,6 +24,6 @@ sha2 = "0.10"
 thiserror = "2"
 tokenizers = { version = "0.22", default-features = false, features = ["onig"] }
 # Same pinned upstream revision as the textintel plugin; bump deliberately.
-textintel = { git = "https://github.com/nglmercer/textintel", rev = "fab0eda52a8ad330e7b7f6daf9df4d26ea682376", default-features = false, features = ["production-local-lite"] }
+textintel = { git = "https://github.com/nglmercer/textintel", rev = "b837f81ccf44a0fd9aa90831fc5bb2c80d041e44", default-features = false, features = ["production-local-lite"] }
 tiktools-plugin-sdk.workspace = true
 tiktools-plugin-api.workspace = true

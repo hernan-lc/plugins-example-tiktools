@@ -464,6 +464,10 @@ pub struct TtsEngine {
 pub struct SynthesisRequest {
     pub text: String,
     pub language: String,
+    /// Explicit ISO 4217 currency used to resolve ambiguous currency
+    /// symbols (`$50`) in speech normalization. None preserves the
+    /// ambiguity and the source text passes through.
+    pub currency: Option<String>,
     pub voice: String,
     pub inference_steps: usize,
     pub reference_audio: Option<String>,
@@ -495,6 +499,14 @@ impl SynthesisRequest {
             return Err(anyhow!(
                 "inferenceSteps must be between 1 and {MAX_INFERENCE_STEPS}"
             ));
+        }
+        if let Some(currency) = &self.currency {
+            let valid = currency.len() == 3 && currency.bytes().all(|b| b.is_ascii_uppercase());
+            if !valid {
+                return Err(anyhow!(
+                    "currency must be an uppercase three-letter ISO 4217 code"
+                ));
+            }
         }
         Ok(())
     }
@@ -531,6 +543,7 @@ impl TtsEngine {
             self,
             request.text.trim(),
             &request.language,
+            request.currency.as_deref(),
             &request.voice,
             request.inference_steps,
         )?;
@@ -628,10 +641,15 @@ fn supertonic_language_tag(language: &str) -> Result<String> {
     }
 }
 
-fn speech_fragments(text: &str, language: &str) -> Result<(Vec<String>, String)> {
+fn speech_fragments(
+    text: &str,
+    language: &str,
+    currency: Option<&str>,
+) -> Result<(Vec<String>, String)> {
     let locale = language.parse::<SpeechLocale>().ok();
     let segmentation_locale = locale.unwrap_or(SpeechLocale::En);
     let mut options = SpeechOptions::new(segmentation_locale);
+    options.default_currency = currency.map(str::to_owned);
     options.max_input_chars = MAX_TEXT_CHARS;
     options.max_spans = MAX_TEXT_CHARS;
     options.decode_obfuscation = true;
@@ -742,6 +760,7 @@ fn synthesize_samples(
     engine: &TtsEngine,
     text: &str,
     language: &str,
+    currency: Option<&str>,
     voice_name: &str,
     inference_steps: usize,
 ) -> Result<Vec<f32>> {
@@ -757,7 +776,7 @@ fn synthesize_samples(
     let mut all_samples = Vec::new();
 
     let language = supertonic_language_tag(language)?;
-    let (fragments, language_tag) = speech_fragments(text, &language)?;
+    let (fragments, language_tag) = speech_fragments(text, &language, currency)?;
     for (index, fragment) in fragments.iter().enumerate() {
         if index > 0 {
             if all_samples.len() + silence_samples > max_samples {
@@ -1037,14 +1056,47 @@ mod tests {
 
     #[test]
     fn speech_fragments_keep_model_languages_textintel_does_not_cover() {
-        let (fragments, language) = speech_fragments("Ciao mondo.", "it").unwrap();
+        let (fragments, language) = speech_fragments("Ciao mondo.", "it", None).unwrap();
         assert_eq!(language, "it");
         assert_eq!(fragments, vec!["Ciao mondo.".to_owned()]);
     }
 
     #[test]
+    fn speech_fragments_resolve_currency_with_explicit_code() {
+        let (fragments, _) = speech_fragments("cuesta $50", "es", Some("USD")).unwrap();
+        assert!(
+            fragments.iter().any(|f| f.contains("dólares")),
+            "expected dollar reading, got {fragments:?}"
+        );
+    }
+
+    #[test]
+    fn speech_fragments_preserve_ambiguous_currency_without_code() {
+        let (fragments, _) = speech_fragments("cuesta $50", "es", None).unwrap();
+        assert!(
+            fragments.iter().any(|f| f.contains("$50")),
+            "ambiguous currency should pass through, got {fragments:?}"
+        );
+    }
+
+    #[test]
+    fn currency_validation_rejects_non_iso() {
+        let request = SynthesisRequest {
+            text: "hola".into(),
+            language: "es".into(),
+            currency: Some("usd".into()),
+            voice: "F1".into(),
+            inference_steps: 2,
+            reference_audio: None,
+            reference_transcript: None,
+            seed: None,
+        };
+        assert!(request.validate().is_err());
+    }
+
+    #[test]
     fn speech_fragments_normalize_numbers_for_speech() {
-        let (fragments, language) = speech_fragments("Tengo 12 libros.", "es").unwrap();
+        let (fragments, language) = speech_fragments("Tengo 12 libros.", "es", None).unwrap();
         assert_eq!(language, "es");
         assert_eq!(fragments.len(), 1);
         assert!(
@@ -1056,7 +1108,7 @@ mod tests {
 
     #[test]
     fn speech_fragments_bound_long_input() {
-        let (fragments, _) = speech_fragments(&"palabra ".repeat(200), "es").unwrap();
+        let (fragments, _) = speech_fragments(&"palabra ".repeat(200), "es", None).unwrap();
         assert!(fragments.len() > 1);
         assert!(fragments
             .iter()
@@ -1069,7 +1121,7 @@ mod tests {
         let mut text = hiragana.repeat(150);
         text.push('。');
         text.push_str(&hiragana.repeat(100));
-        let (fragments, _) = speech_fragments(&text, "ja").unwrap();
+        let (fragments, _) = speech_fragments(&text, "ja", None).unwrap();
         assert!(fragments.len() > 1);
         assert!(fragments[0].ends_with('。'));
         assert!(fragments
