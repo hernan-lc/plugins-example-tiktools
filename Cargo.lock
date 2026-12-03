@@ -2763,7 +2763,7 @@ dependencies = [
 [[package]]
 name = "textintel"
 version = "0.2.0"
-source = "git+https://github.com/nglmercer/textintel?rev=b837f81ccf44a0fd9aa90831fc5bb2c80d041e44#b837f81ccf44a0fd9aa90831fc5bb2c80d041e44"
+source = "git+https://github.com/nglmercer/textintel?rev=85ddfe474db93ecba30ce24a0f3b6c0769552f22#85ddfe474db93ecba30ce24a0f3b6c0769552f22"
 dependencies = [
  "chrono",
  "serde",
