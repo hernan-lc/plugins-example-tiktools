@@ -106,6 +106,12 @@ struct RawSettings {
     max_input_chars: Option<u64>,
     #[serde(deserialize_with = "lenient")]
     emoji_mode: Option<String>,
+    #[serde(deserialize_with = "lenient")]
+    repetition_filter: Option<bool>,
+    #[serde(deserialize_with = "lenient")]
+    repetition_window_seconds: Option<u64>,
+    #[serde(deserialize_with = "lenient")]
+    repetition_min_count: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -125,6 +131,9 @@ pub struct TextIntelSettings {
     pub minimum_rebus_confidence: f64,
     pub max_input_chars: usize,
     pub emoji_mode: EmojiMode,
+    pub repetition_filter: bool,
+    pub repetition_window_seconds: u64,
+    pub repetition_min_count: u64,
 }
 
 impl Default for TextIntelSettings {
@@ -149,6 +158,9 @@ impl Default for TextIntelSettings {
             minimum_rebus_confidence: 0.5,
             max_input_chars: 500,
             emoji_mode: EmojiMode::Keep,
+            repetition_filter: true,
+            repetition_window_seconds: 120,
+            repetition_min_count: 2,
         }
     }
 }
@@ -193,6 +205,15 @@ impl From<RawSettings> for TextIntelSettings {
                 .as_deref()
                 .map(EmojiMode::parse)
                 .unwrap_or(defaults.emoji_mode),
+            repetition_filter: raw.repetition_filter.unwrap_or(defaults.repetition_filter),
+            repetition_window_seconds: raw
+                .repetition_window_seconds
+                .map(|value| value.clamp(5, 3_600))
+                .unwrap_or(defaults.repetition_window_seconds),
+            repetition_min_count: raw
+                .repetition_min_count
+                .map(|value| value.clamp(2, 20))
+                .unwrap_or(defaults.repetition_min_count),
         }
     }
 }
@@ -208,7 +229,7 @@ impl TextIntelSettings {
     /// plugin clears its bounded caches whenever this changes.
     pub fn digest(&self) -> String {
         format!(
-            "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{:?}|{:?}|{}|{}",
+            "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{:?}|{:?}|{}|{}|{}|{}|{}",
             self.analyze_comments,
             self.analyze_nicknames,
             self.analyze_usernames,
@@ -224,6 +245,9 @@ impl TextIntelSettings {
             ordered_float_bits(self.minimum_rebus_confidence),
             self.max_input_chars,
             self.emoji_mode.as_str(),
+            self.repetition_filter,
+            self.repetition_window_seconds,
+            self.repetition_min_count,
         )
     }
 }

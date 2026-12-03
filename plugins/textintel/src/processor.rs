@@ -12,6 +12,10 @@ use tiktools_plugin_sdk::{PluginError, PluginResult, TextView};
 use crate::{
     cache::BoundedCache,
     mapping::{self, INTEL_SCHEMA_VERSION},
+    repetition::{
+        annotation_value as repetition_annotation_value, repetitive_pattern_score,
+        RepetitionTracker,
+    },
     settings::{EngineMode, TextIntelSettings},
 };
 
@@ -51,6 +55,7 @@ pub struct TextIntelProcessor {
     settings_digest: Option<String>,
     comment_cache: BoundedCache,
     name_cache: BoundedCache,
+    repetition_tracker: RepetitionTracker,
 }
 
 impl Default for TextIntelProcessor {
@@ -60,6 +65,7 @@ impl Default for TextIntelProcessor {
             settings_digest: None,
             comment_cache: BoundedCache::new(64),
             name_cache: BoundedCache::new(256),
+            repetition_tracker: RepetitionTracker::default(),
         }
     }
 }
@@ -75,6 +81,7 @@ impl TextIntelProcessor {
     pub fn clear_caches(&mut self) {
         self.comment_cache.clear();
         self.name_cache.clear();
+        self.repetition_tracker.clear();
     }
 
     /// Builds the engine lazily on first use and rebuilds only when the
@@ -107,6 +114,7 @@ impl TextIntelProcessor {
         if self.settings_digest.as_deref() != Some(digest.as_str()) {
             self.comment_cache.clear();
             self.name_cache.clear();
+            self.repetition_tracker.clear();
             self.settings_digest = Some(digest);
         }
         self.ensure_engine(settings.engine_mode)?;
@@ -124,7 +132,7 @@ impl TextIntelProcessor {
                 ));
             }
             let key = cache_key("c", comment);
-            let annotation = match self.comment_cache.get(&key) {
+            let mut annotation = match self.comment_cache.get(&key) {
                 Some(cached) => cached,
                 None => {
                     let fingerprint = engine.analyze(&input).map_err(|error| {
@@ -136,6 +144,26 @@ impl TextIntelProcessor {
                     annotation
                 }
             };
+            // Repetition is event history, not a property of one cached text:
+            // assess it after the cache lookup so the second identical message
+            // is visible as a repeat instead of reusing the first annotation.
+            let character_repetition_score = annotation
+                .pointer("/obfuscation/repetitionScore")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let assessment = self.repetition_tracker.observe(
+                &input,
+                unique_id,
+                settings.repetition_window_seconds,
+                settings.repetition_min_count,
+            );
+            annotation["repetition"] = repetition_annotation_value(
+                assessment,
+                repetitive_pattern_score(&input),
+                character_repetition_score,
+                settings.repetition_window_seconds,
+                settings.repetition_min_count,
+            );
             if let Some(view) = mapping::comment_view(&annotation) {
                 views.insert("comment".to_owned(), view);
             }
@@ -212,6 +240,7 @@ fn provider_payload(
             "normalized": comment.and_then(|comment| comment.get("normalized")).cloned().unwrap_or(Value::Null),
             "obfuscationScore": comment.and_then(|comment| comment.pointer("/obfuscation/score")).cloned().unwrap_or(Value::Null),
             "repetition": comment.and_then(|comment| comment.pointer("/obfuscation/repetition")).cloned().unwrap_or(Value::Null),
+            "repetitionEvidence": comment.and_then(|comment| comment.get("repetition")).cloned().unwrap_or(Value::Null),
             "rebusCandidate": comment.and_then(|comment| comment.get("rebus")).cloned().unwrap_or(Value::Null),
         },
         "nickname": {
@@ -407,6 +436,44 @@ mod tests {
             )
             .unwrap();
         assert_eq!(processor.comment_cache.len(), 1);
+    }
+
+    #[test]
+    fn repeated_comments_and_repetitive_patterns_are_evidence() {
+        let mut processor = processor();
+        let mut logs = Vec::new();
+        let (first, _) = processor
+            .enrich_texts(
+                &settings_json(),
+                "hola comunidad",
+                "Viewer",
+                "viewer",
+                &mut logs,
+            )
+            .unwrap();
+        assert_eq!(first["comment"]["repetition"]["repeated"], false);
+        let (second, _) = processor
+            .enrich_texts(
+                &settings_json(),
+                "hola comunidad",
+                "Viewer",
+                "viewer",
+                &mut logs,
+            )
+            .unwrap();
+        assert_eq!(second["comment"]["repetition"]["repeated"], true);
+        assert_eq!(second["comment"]["repetition"]["filtered"], true);
+        let event = serde_json::json!({
+            "intel": {"providers": {"textintel": second["provider"]}}
+        });
+        let decision = crate::repetition_tts_decision(&event, true).expect("repetition decision");
+        assert_eq!(decision.reasons, vec!["repeated-comment"]);
+
+        let (pattern, _) = processor
+            .enrich_texts(&settings_json(), "jajajaja", "Viewer", "viewer", &mut logs)
+            .unwrap();
+        assert_eq!(pattern["comment"]["repetition"]["pattern"], true);
+        assert_eq!(pattern["comment"]["repetition"]["filtered"], true);
     }
 
     #[test]

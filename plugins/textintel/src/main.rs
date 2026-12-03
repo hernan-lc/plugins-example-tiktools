@@ -8,7 +8,7 @@
 
 use serde_json::Value;
 use tiktools_plugin_sdk::prelude::*;
-use tiktools_textintel_plugin::TextIntelProcessor;
+use tiktools_textintel_plugin::{repetition_tts_decision, TextIntelProcessor, TextIntelSettings};
 
 #[derive(Default)]
 struct TextIntelPlugin {
@@ -21,6 +21,13 @@ impl Plugin for TextIntelPlugin {
         _context: &PluginContext,
         request: EventEnrichmentRequest,
     ) -> PluginResult<EventEnrichmentResult> {
+        if request.processor_id == "textintel.repetition-decision" {
+            let settings = TextIntelSettings::from_value(&request.settings);
+            return Ok(EventEnrichmentResult {
+                decision: repetition_tts_decision(&request.event, settings.repetition_filter),
+                ..Default::default()
+            });
+        }
         let comment = request
             .input("message", "/data/comment")
             .and_then(Value::as_str)
@@ -53,6 +60,38 @@ impl Plugin for TextIntelPlugin {
             // `None`.
             ..Default::default()
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn manifest_declares_evidence_and_repetition_decision_processors() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("plugin.json");
+        let source = std::fs::read_to_string(path).unwrap();
+        let manifest = tiktools_plugin_api::manifest::PluginManifest::from_json_str(&source)
+            .unwrap_or_else(|error| panic!("manifest should parse: {error}"));
+        assert_eq!(manifest.id, "textintel");
+        assert_eq!(manifest.version.to_string(), "0.3.0");
+        assert_eq!(manifest.processor_types.len(), 2);
+        assert!(manifest
+            .capabilities
+            .iter()
+            .any(|capability| capability == "events.enrich"));
+        assert!(manifest
+            .capabilities
+            .iter()
+            .any(|capability| capability == "events.decide"));
+        for processor in &manifest.processor_types {
+            tiktools_plugin_api::manifest::validate_processor_type(processor)
+                .unwrap_or_else(|error| panic!("processor should validate: {error}"));
+        }
+        assert!(manifest.processor_types.iter().any(|processor| {
+            processor["id"] == "textintel.analyze" && processor["stage"] == "evidence"
+        }));
+        assert!(manifest.processor_types.iter().any(|processor| {
+            processor["id"] == "textintel.repetition-decision" && processor["stage"] == "decision"
+        }));
     }
 }
 

@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "id": "textintel",
   "name": "Text Intelligence",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "tiktools",
   "license": "MIT",
   "engines": {
@@ -13,8 +13,8 @@
     "chat"
   ],
   "repository": "https://github.com/nglmercer/plugins-example-tiktools",
-  "description": "Reference evidence processor: extracts deterministic local text intelligence for host decision rules.",
-  "longDescription": "Reference evidence processor: extracts deterministic local text intelligence for host decision rules.\n\n- Annotations merge under `event.intel`; raw fields are never modified\n- TextIntel emits evidence only; moderation decisions and enforcement belong to host `core.decision` rules\n- Failures fail open and pass the original event through",
+  "description": "Local text intelligence for chat: evidence extraction plus a narrow repetition filter for TTS.",
+  "longDescription": "Extracts deterministic local text intelligence under `event.intel` and provides one narrow decision-stage repetition filter.\n\n- Annotations merge under `event.intel`; raw fields are never modified\n- Repetition evidence covers repeated comments in a bounded chat window and repetitive flooding patterns inside one comment\n- The only moderation proposal is TTS suppression for that repetition evidence; broader spam and bad-word policy remains host-owned\n- The host validates and enforces every decision centrally; failures fail open and pass the original event through",
   "icon": "format",
   "tags": [
     "text",
@@ -26,7 +26,8 @@
   "entry": "tiktools-textintel",
   "protocolVersion": 1,
   "capabilities": [
-    "events.enrich"
+    "events.enrich",
+    "events.decide"
   ],
   "processorTypes": [
     {
@@ -57,6 +58,21 @@
           "role": "unique-id"
         }
       ]
+    },
+    {
+      "id": "textintel.repetition-decision",
+      "title": {
+        "default": "Repetition TTS filter"
+      },
+      "description": {
+        "default": "Proposes TTS suppression only when a comment repeats in the recent chat window or the comment itself is a repetitive flooding pattern."
+      },
+      "eventTypes": [
+        "tiktok.chat"
+      ],
+      "stage": "decision",
+      "timeoutMs": 50,
+      "failureMode": "pass-through"
     }
   ],
   "autocomplete": [
@@ -165,6 +181,25 @@
           ],
           "default": "keep",
           "description": "Emoji policy for the spoken TTS text."
+        },
+        "repetitionFilter": {
+          "type": "boolean",
+          "default": true,
+          "description": "Suppress TTS for repeated comments and repetitive flooding patterns. Feed, points and other targets are not filtered."
+        },
+        "repetitionWindowSeconds": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 3600,
+          "default": 120,
+          "description": "How long repeated comments remain relevant."
+        },
+        "repetitionMinCount": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 20,
+          "default": 2,
+          "description": "Number of sightings of the same normalized comment in the window before it counts as repeated."
         }
       }
     },

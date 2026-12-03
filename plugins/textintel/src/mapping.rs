@@ -217,6 +217,7 @@ fn obfuscation_value(fingerprint: &MessageFingerprint) -> Value {
         "score": clamp01(obfuscation.score),
         "leetspeak": obfuscation.leetspeak,
         "repetition": obfuscation.repetition,
+        "repetitionScore": clamp01(obfuscation.repetition_score),
         "punctuationFlood": obfuscation.punctuation_flood,
         "mixedScripts": obfuscation.mixed_scripts,
         "confusables": obfuscation.confusables,

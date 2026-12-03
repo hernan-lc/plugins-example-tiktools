@@ -1,19 +1,21 @@
 # Text Intelligence
 
-Text Intelligence is a **pure evidence extractor** for TikTools chat events.
-It analyzes comments and viewer names locally with the upstream `textintel`
-engine and returns structured evidence under `event.intel`.
+Text Intelligence analyzes comments and viewer names locally with the
+upstream `textintel` engine and returns structured evidence under
+`event.intel`. It also carries one deliberately narrow decision-stage
+processor: repeated comments and repetitive flooding patterns can propose
+**TTS suppression only**.
 
-It is deliberately **not** a moderation engine:
+It is still **not** a general moderation engine:
 
-- it does not block messages;
+- it does not block messages in the feed;
 - it does not own spam or bad-word policy;
-- it does not mute TTS by itself;
-- it never mutates raw event fields.
+- it does not mutate raw event fields;
+- it does not execute enforcement itself.
 
-Moderation decisions belong to TikTools host rules (`core.decision`) or to a
-future decision-stage plugin/agent using the typed decision contract. The host
-is the only enforcement boundary.
+The host validates and applies the typed decision. Broader moderation decisions
+belong to TikTools host rules (`core.decision`) or to another decision-stage
+plugin/agent. The host is the only enforcement boundary.
 
 ## Pipeline
 
@@ -81,8 +83,11 @@ The settings schema controls extraction only:
 - engine mode and input/cache bounds.
 
 There are intentionally no `filterSpam`, `spamThreshold`, `filterBadWords`,
-`badWords`, or `muteBlockedTts` settings. Those were policy decisions and have
-been removed in favor of host-owned rules.
+or `badWords` settings. The only built-in policy is the narrow repetition
+filter (`repetitionFilter`, `repetitionWindowSeconds`, `repetitionMinCount`),
+which targets TTS and leaves feed/automation/points untouched. Its structured
+evidence is exposed at
+`event.intel.providers.textintel.comment.repetitionEvidence`.
 
 ## Failure semantics
 
