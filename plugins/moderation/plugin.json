@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 3,
+  "id": "moderation",
+  "name": "Neural Moderation",
+  "version": "0.1.0",
+  "publisher": "tiktools",
+  "license": "MIT",
+  "description": "Chat moderation severity classifier (low/medium/high): textintel preprocessing plus the local d1-omni decision model.",
+  "longDescription": "Classifies every chat comment into low, medium or high moderation severity in one local forward pass. The textintel crate normalizes and decodes obfuscated text before classification so leet and confusable lookalikes are judged by their intended reading. The d1-omni-600M ONNX model (LiquidAI, license lfm1.0) downloads from Hugging Face on first use with verified size and sha256. Severity evidence is published for every comment; the decision processor can suppress feed and TTS projections for severe violations.",
+  "engines": {
+    "tiktools": ">=0.3.3, <5.0.0"
+  },
+  "runtime": "process",
+  "entry": "tiktools-moderation",
+  "protocolVersion": 1,
+  "trust": "trusted",
+  "categories": ["ai", "chat"],
+  "tags": ["moderation", "chat", "local", "cli", "neural"],
+  "icon": "shield",
+  "repository": "https://github.com/nglmercer/plugins-example-tiktools",
+  "capabilities": ["events.enrich", "events.decide", "ui.progress"],
+  "cliCommands": [
+    {
+      "id": "prepare",
+      "actionType": "moderation.prepare",
+      "description": "Download the verified moderation model files"
+    },
+    {
+      "id": "status",
+      "actionType": "moderation.status",
+      "description": "Show whether the moderation model is ready"
+    },
+    {
+      "id": "classify",
+      "actionType": "moderation.classify",
+      "description": "Classify one text and print the severity evidence"
+    }
+  ],
+  "processorTypes": [
+    {
+      "id": "moderation.analyze",
+      "title": {
+        "default": "Moderation severity"
+      },
+      "description": {
+        "default": "Classify each chat comment into low, medium or high moderation severity with the local decision model."
+      },
+      "eventTypes": ["tiktok.chat"],
+      "stage": "evidence",
+      "timeoutMs": 900,
+      "failureMode": "pass-through",
+      "inputs": [
+        {
+          "path": "event.data.comment",
+          "role": "message"
+        }
+      ]
+    },
+    {
+      "id": "moderation.decision",
+      "title": {
+        "default": "Moderation suppression"
+      },
+      "description": {
+        "default": "Proposes feed and TTS suppression for severe moderation verdicts, configurable per severity level."
+      },
+      "eventTypes": ["tiktok.chat"],
+      "stage": "decision",
+      "timeoutMs": 50,
+      "failureMode": "pass-through"
+    }
+  ],
+  "actionTypes": [
+    {
+      "id": "moderation.prepare",
+      "version": 1,
+      "timeoutMs": 30000,
+      "title": {
+        "default": "Prepare moderation model"
+      },
+      "description": {
+        "default": "Download the verified d1-omni decision model files in the background; poll status for progress."
+      },
+      "tag": "moderation",
+      "fields": []
+    },
+    {
+      "id": "moderation.status",
+      "version": 1,
+      "timeoutMs": 10000,
+      "title": {
+        "default": "Moderation model status"
+      },
+      "description": {
+        "default": "Report download state, verified files and readiness of the moderation model."
+      },
+      "tag": "moderation",
+      "fields": []
+    },
+    {
+      "id": "moderation.classify",
+      "version": 1,
+      "timeoutMs": 15000,
+      "title": {
+        "default": "Classify moderation severity"
+      },
+      "description": {
+        "default": "Classify one text into low, medium or high moderation severity and return the full evidence."
+      },
+      "tag": "moderation",
+      "fields": [
+        {
+          "key": "text",
+          "label": {
+            "default": "Text"
+          },
+          "kind": "text",
+          "value": "",
+          "hint": {
+            "default": "Template placeholders are resolved before the plugin receives the action."
+          }
+        }
+      ]
+    }
+  ],
+  "settings": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Classify chat comments and publish moderation evidence."
+        },
+        "maxInputChars": {
+          "type": "number",
+          "default": 220,
+          "description": "Comments are truncated to this many characters before classification."
+        },
+        "useTextintel": {
+          "type": "boolean",
+          "default": true,
+          "description": "Normalize and decode obfuscated text with textintel before classification."
+        },
+        "decodeConfidence": {
+          "type": "number",
+          "default": 0.55,
+          "description": "Minimum confidence for a rebus decode to replace the raw classifier input (0-1)."
+        },
+        "highSeverityAction": {
+          "type": "string",
+          "default": "feed-tts",
+          "enum": ["none", "tts", "feed-tts"],
+          "description": "Suppression proposed for high severity verdicts."
+        },
+        "mediumSeverityAction": {
+          "type": "string",
+          "default": "none",
+          "enum": ["none", "tts", "feed-tts"],
+          "description": "Suppression proposed for medium severity verdicts."
+        }
+      }
+    }
+  },
+  "autocomplete": [
+    {
+      "id": "moderation-evidence",
+      "prefixes": ["event.intel.providers.moderation."]
+    }
+  ]
+}

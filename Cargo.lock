@@ -2849,6 +2849,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "tiktools-moderation-plugin"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ndarray",
+ "ort",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "textintel",
+ "thiserror 2.0.21",
+ "tiktools-plugin-api",
+ "tiktools-plugin-sdk",
+ "tokenizers",
+]
+
+[[package]]
 name = "tiktools-plugin-api"
 version = "4.5.4"
 source = "git+https://github.com/nglmercer/TikTools-app?rev=8726471156544f02c61696e8258f0771b6de44ac#8726471156544f02c61696e8258f0771b6de44ac"

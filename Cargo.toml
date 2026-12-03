@@ -11,6 +11,7 @@ members = [
     "plugins/tts",
     "plugins/vad",
     "plugins/textintel",
+    "plugins/moderation",
     "crates/tiktools-audio-rodio",
 ]
 resolver = "2"
