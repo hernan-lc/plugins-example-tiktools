@@ -24,5 +24,5 @@ tiktools-plugin-sdk.workspace = true
 tiktools-plugin-api.workspace = true
 # Pinned upstream revision; bump deliberately after reviewing textintel diffs.
 # production-local-lite keeps the engine offline (no network providers).
-textintel = { git = "https://github.com/nglmercer/textintel", rev = "12151131030921ec5ef898872d92c34f706b6e7f", default-features = false, features = ["production-local-lite"] }
+textintel = { git = "https://github.com/nglmercer/textintel", rev = "fab0eda52a8ad330e7b7f6daf9df4d26ea682376", default-features = false, features = ["production-local-lite"] }
 
