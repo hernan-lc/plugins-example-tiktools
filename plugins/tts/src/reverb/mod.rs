@@ -290,7 +290,8 @@ fn normalize_text_for_reverb(text: &str, language: &str) -> Result<String> {
     let mut options = SpeechOptions::new(locale);
     options.max_input_chars = crate::engine::MAX_TEXT_CHARS;
     options.max_spans = crate::engine::MAX_TEXT_CHARS;
-    let normalized = normalize_for_speech(text, &options)
+    let decoded = crate::reading::chat_reading(text);
+    let normalized = normalize_for_speech(&decoded, &options)
         .map_err(|error| anyhow!("speech normalization failed: {error}"))?;
     Ok(normalized.text)
 }

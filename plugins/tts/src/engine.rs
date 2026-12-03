@@ -635,7 +635,8 @@ fn speech_fragments(text: &str, language: &str) -> Result<(Vec<String>, String)>
     options.max_input_chars = MAX_TEXT_CHARS;
     options.max_spans = MAX_TEXT_CHARS;
     let (prepared, language_tag) = if let Some(locale) = locale {
-        let reading = normalize_for_speech(text, &options)
+        let decoded = crate::reading::chat_reading(text);
+        let reading = normalize_for_speech(&decoded, &options)
             .map_err(|error| anyhow!("speech normalization failed: {error}"))?;
         (reading.text, locale.code().to_owned())
     } else {
