@@ -26,25 +26,50 @@ fn fail(context: &str, error: impl std::fmt::Display) -> anyhow::Error {
     anyhow!("reverb-tts {context}: {error}")
 }
 
-fn session(path: PathBuf, threads: usize) -> Result<Session> {
-    let builder = Session::builder()
+fn base_builder(threads: usize) -> Result<ort::session::builder::SessionBuilder> {
+    Session::builder()
         .map_err(|error| fail("session setup", error))?
         .with_intra_threads(threads.clamp(1, 32))
-        .map_err(|error| fail("thread setup", error))?;
+        .map_err(|error| fail("thread setup", error))
+}
+
+fn session(path: PathBuf, threads: usize, gpu: bool) -> Result<Session> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    if !gpu {
+        // The Higgs codec graphs stay on the CPU pinned: SonicBoom bisected
+        // the decoder's silence on the WebGPU EP to one stride-3 ConvTranspose
+        // node (Dawn computes strides 3/6/7/12 wrong), and the encoder adds
+        // risk without meaningful gain. Buffer-cache modes do not change it.
+        eprintln!("reverb-tts: {name} on CPU (pinned)");
+        let mut builder = base_builder(threads)?;
+        return builder
+            .commit_from_file(&path)
+            .map_err(|error| fail(&format!("load {}", path.display()), error));
+    }
     // Dawn faults when GPU sessions are created or run concurrently, and the
     // sibling sessions load in parallel scoped threads below, so creation is
     // serialized through the process-wide GPU lock.
     let _gpu = crate::gpu::gpu_lock();
-    let gpu = crate::gpu::with_gpu(builder);
+    let candidate = crate::gpu::with_gpu(base_builder(threads)?);
     eprintln!(
-        "reverb-tts: {} on {}",
-        path.file_name().unwrap_or_default().to_string_lossy(),
-        if gpu.gpu { "Vulkan (WebGPU EP)" } else { "CPU" }
+        "reverb-tts: {name} on {}",
+        if candidate.gpu {
+            "Vulkan (WebGPU EP)"
+        } else {
+            "CPU"
+        }
     );
-    let mut builder = gpu.builder;
-    builder
-        .commit_from_file(&path)
-        .map_err(|error| fail(&format!("load {}", path.display()), error))
+    let mut builder = candidate.builder;
+    match builder.commit_from_file(&path) {
+        Ok(session) => Ok(session),
+        Err(error) if candidate.gpu => {
+            eprintln!("reverb-tts: GPU session for {name} failed ({error}); retrying on CPU");
+            let mut cpu = base_builder(threads)?;
+            cpu.commit_from_file(&path)
+                .map_err(|error| fail(&format!("load {}", path.display()), error))
+        }
+        Err(error) => Err(fail(&format!("load {}", path.display()), error)),
+    }
 }
 
 fn joined<T>(handle: thread::ScopedJoinHandle<'_, Result<T>>) -> Result<T> {
@@ -90,16 +115,18 @@ impl ReverbNative {
         let onnx = |name: &str| dir.join("onnx").join(name);
         let (tokenizer, embed_prefix, core, embed_target, heads, encoder, decoder) =
             thread::scope(|scope| {
-                let encoder = scope.spawn(|| session(onnx("codec_encoder.onnx"), threads));
-                let decoder = scope.spawn(|| session(onnx("codec_decoder.onnx"), threads));
+                let encoder = scope.spawn(|| session(onnx("codec_encoder.onnx"), threads, false));
+                let decoder = scope.spawn(|| session(onnx("codec_decoder.onnx"), threads, false));
                 let tokenizer = scope.spawn(|| {
                     tokenizers::Tokenizer::from_file(dir.join("model/tokenizer.json"))
                         .map_err(|error| anyhow!("reverb-tts tokenizer: {error}"))
                 });
-                let core = scope.spawn(|| session(onnx("core.onnx"), threads));
-                let embed_prefix = scope.spawn(|| session(onnx("embed_prefix.onnx"), threads));
-                let embed_target = scope.spawn(|| session(onnx("embed_target.onnx"), threads));
-                let heads = scope.spawn(|| session(onnx("heads.onnx"), threads));
+                let core = scope.spawn(|| session(onnx("core.onnx"), threads, true));
+                let embed_prefix =
+                    scope.spawn(|| session(onnx("embed_prefix.onnx"), threads, true));
+                let embed_target =
+                    scope.spawn(|| session(onnx("embed_target.onnx"), threads, true));
+                let heads = scope.spawn(|| session(onnx("heads.onnx"), threads, true));
                 (
                     joined(tokenizer),
                     joined(embed_prefix),
