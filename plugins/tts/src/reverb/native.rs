@@ -1,5 +1,6 @@
-//! CPU-only ONNX Runtime graphs for Reverb-TTS, adapted from SonicBoom's
-//! native provider without its server, GPU, or job-control machinery.
+//! ONNX Runtime graphs for Reverb-TTS, adapted from SonicBoom's native
+//! provider without its server or job-control machinery. GPU execution
+//! (Vulkan via the WebGPU EP) follows the upstream default.
 
 use std::path::{Path, PathBuf};
 use std::thread;
@@ -26,10 +27,21 @@ fn fail(context: &str, error: impl std::fmt::Display) -> anyhow::Error {
 }
 
 fn session(path: PathBuf, threads: usize) -> Result<Session> {
-    let mut builder = Session::builder()
+    let builder = Session::builder()
         .map_err(|error| fail("session setup", error))?
         .with_intra_threads(threads.clamp(1, 32))
         .map_err(|error| fail("thread setup", error))?;
+    // Dawn faults when GPU sessions are created or run concurrently, and the
+    // sibling sessions load in parallel scoped threads below, so creation is
+    // serialized through the process-wide GPU lock.
+    let _gpu = crate::gpu::gpu_lock();
+    let gpu = crate::gpu::with_gpu(builder);
+    eprintln!(
+        "reverb-tts: {} on {}",
+        path.file_name().unwrap_or_default().to_string_lossy(),
+        if gpu.gpu { "Vulkan (WebGPU EP)" } else { "CPU" }
+    );
+    let mut builder = gpu.builder;
     builder
         .commit_from_file(&path)
         .map_err(|error| fail(&format!("load {}", path.display()), error))

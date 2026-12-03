@@ -200,6 +200,15 @@ pub fn list_references(voices_dir: &Path) -> Vec<VoiceReference> {
     references
 }
 
+/// The implicit voice for reverb synthesis when the caller does not name one:
+/// the most recently uploaded reference. Chat automations never carry a
+/// reference parameter, so without this fallback reverb cannot speak at all.
+pub fn default_reference(voices_dir: &Path) -> Option<(VoiceReference, PathBuf)> {
+    let references = list_references(voices_dir);
+    let latest = references.into_iter().max_by_key(|reference| reference.created_at)?;
+    load_reference(voices_dir, &latest.id)
+}
+
 pub fn load_reference(voices_dir: &Path, id: &str) -> Option<(VoiceReference, PathBuf)> {
     if !valid_id(id) {
         return None;

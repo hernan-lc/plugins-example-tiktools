@@ -24,6 +24,7 @@ use std::{
 
 mod asr;
 mod audioio;
+mod gpu;
 mod engine;
 mod references;
 mod reverb;
@@ -413,21 +414,28 @@ impl LocalTtsPlugin {
             }
             None => None,
         };
+        // Chat automations never carry a reference: fall back to the most
+        // recently uploaded voice so reverb can speak without extra wiring.
+        let fallback_reference = if provider == reverb::PROVIDER_ID
+            && store_reference.is_none()
+            && optional_string(config, "referenceAudio").is_none()
+        {
+            references::default_reference(&self.data_dir()?.join("references/voices"))
+        } else {
+            None
+        };
+        let active_reference = store_reference.as_ref().or(fallback_reference.as_ref());
         let reference_audio = optional_string(config, "referenceAudio").or_else(|| {
-            store_reference
-                .as_ref()
-                .map(|(_, path)| path.to_string_lossy().into_owned())
+            active_reference.map(|(_, path)| path.to_string_lossy().into_owned())
         });
         let reference_transcript = optional_string(config, "referenceTranscript").or_else(|| {
-            store_reference
-                .as_ref()
+            active_reference
                 .map(|(meta, _)| meta.transcript.clone())
                 .filter(|value| !value.is_empty())
         });
         let language = configured_language
             .or_else(|| {
-                store_reference
-                    .as_ref()
+                active_reference
                     .map(|(meta, _)| meta.language.clone())
                     .filter(|value| reverb::LANGUAGES.contains(&value.as_str()))
             })

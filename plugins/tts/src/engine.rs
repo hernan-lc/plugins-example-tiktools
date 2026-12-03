@@ -594,7 +594,15 @@ pub(crate) fn initialize_ort() -> Result<()> {
 }
 
 fn build_session(path: &Path) -> Result<ort::session::Session> {
-    let mut builder = ort::session::Session::builder()?;
+    let builder = ort::session::Session::builder()?;
+    let _gpu = crate::gpu::gpu_lock();
+    let gpu = crate::gpu::with_gpu(builder);
+    eprintln!(
+        "supertonic: {} on {}",
+        path.file_name().unwrap_or_default().to_string_lossy(),
+        if gpu.gpu { "Vulkan (WebGPU EP)" } else { "CPU" }
+    );
+    let mut builder = gpu.builder;
     builder
         .commit_from_file(path)
         .with_context(|| format!("could not load ONNX session {}", path.display()))
