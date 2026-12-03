@@ -77,7 +77,9 @@ pub fn with_gpu(builder: SessionBuilder) -> GpuSessionBuilder {
                 ok
             }
             Err(error) => {
-                eprintln!("tts: GPU execution provider setup failed ({error}); falling back to CPU");
+                eprintln!(
+                    "tts: GPU execution provider setup failed ({error}); falling back to CPU"
+                );
                 error.recover()
             }
         };

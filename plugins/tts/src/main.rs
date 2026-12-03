@@ -24,8 +24,8 @@ use std::{
 
 mod asr;
 mod audioio;
-mod gpu;
 mod engine;
+mod gpu;
 mod references;
 mod reverb;
 
@@ -216,7 +216,9 @@ impl Plugin for LocalTtsPlugin {
                     ));
                 }
                 Err(error) => {
-                    result.logs.push(format!("playback failed for {}: {error}", play.path));
+                    result
+                        .logs
+                        .push(format!("playback failed for {}: {error}", play.path));
                 }
             }
         }
@@ -286,13 +288,11 @@ impl LocalTtsPlugin {
             .get(provider.as_str())
             .cloned();
         match resident {
-            Some(engine) => {
-                Ok(ActionResult::summary("Local TTS is ready").result(json!({
-                    "ready": true,
-                    "provider": engine.provider_id(),
-                    "voices": engine.voices(),
-                })))
-            }
+            Some(engine) => Ok(ActionResult::summary("Local TTS is ready").result(json!({
+                "ready": true,
+                "provider": engine.provider_id(),
+                "voices": engine.voices(),
+            }))),
             None => {
                 let state = self.engine_state()?;
                 Ok(ActionResult::summary(preparation_summary(&state))
@@ -325,7 +325,9 @@ impl LocalTtsPlugin {
         let provider_preparing = state_provider(&state) == Some(requested_provider.as_str())
             && matches!(
                 state,
-                EngineState::Downloading { .. } | EngineState::Loading { .. } | EngineState::Failed { .. }
+                EngineState::Downloading { .. }
+                    | EngineState::Loading { .. }
+                    | EngineState::Failed { .. }
             );
         let reported_state = if provider_preparing {
             state.clone()
@@ -425,9 +427,8 @@ impl LocalTtsPlugin {
             None
         };
         let active_reference = store_reference.as_ref().or(fallback_reference.as_ref());
-        let reference_audio = optional_string(config, "referenceAudio").or_else(|| {
-            active_reference.map(|(_, path)| path.to_string_lossy().into_owned())
-        });
+        let reference_audio = optional_string(config, "referenceAudio")
+            .or_else(|| active_reference.map(|(_, path)| path.to_string_lossy().into_owned()));
         let reference_transcript = optional_string(config, "referenceTranscript").or_else(|| {
             active_reference
                 .map(|(meta, _)| meta.transcript.clone())
@@ -593,15 +594,17 @@ impl LocalTtsPlugin {
         if cleanup_download {
             let _ = fs::remove_file(&input);
         }
-        let decoded =
-            decoded.map_err(|error| PluginError::other(format!("audio waveform failed: {error}")))?;
+        let decoded = decoded
+            .map_err(|error| PluginError::other(format!("audio waveform failed: {error}")))?;
         let peaks = audioio::waveform_peaks(&decoded.samples, 240);
         Ok(
-            ActionResult::summary(format!("Waveform {:.1}s", decoded.source_duration)).result(json!({
-                "duration": decoded.source_duration,
-                "sampleRate": decoded.sample_rate,
-                "peaks": peaks,
-            })),
+            ActionResult::summary(format!("Waveform {:.1}s", decoded.source_duration)).result(
+                json!({
+                    "duration": decoded.source_duration,
+                    "sampleRate": decoded.sample_rate,
+                    "peaks": peaks,
+                }),
+            ),
         )
     }
 
@@ -616,8 +619,8 @@ impl LocalTtsPlugin {
         if cleanup_download {
             let _ = fs::remove_file(&input);
         }
-        let decoded =
-            decoded.map_err(|error| PluginError::other(format!("audio preview failed: {error}")))?;
+        let decoded = decoded
+            .map_err(|error| PluginError::other(format!("audio preview failed: {error}")))?;
         let wav = audioio::encode_wav_pcm16(&decoded.samples, decoded.sample_rate);
         Ok(ActionResult::summary("Preview rendered").result(json!({
             "wavBase64": base64_encode(&wav),
@@ -1350,7 +1353,10 @@ impl LocalTtsPlugin {
                 .lock()
                 .map_err(|_| PluginError::other("engine state lock poisoned"))?;
             if state_provider(&state) == Some(provider)
-                && matches!(*state, EngineState::Downloading { .. } | EngineState::Loading { .. })
+                && matches!(
+                    *state,
+                    EngineState::Downloading { .. } | EngineState::Loading { .. }
+                )
             {
                 return Ok(());
             }
@@ -1460,9 +1466,15 @@ fn scoped_data_dir(base: &Path) -> PathBuf {
         return base.join("tts");
     }
     let nested = base.join("tts");
-    let direct_populated = ["models", "generated", "references", "settings.json", "storage.json"]
-        .iter()
-        .any(|name| base.join(name).exists());
+    let direct_populated = [
+        "models",
+        "generated",
+        "references",
+        "settings.json",
+        "storage.json",
+    ]
+    .iter()
+    .any(|name| base.join(name).exists());
     if direct_populated || !nested.exists() {
         base.to_path_buf()
     } else {
@@ -1810,8 +1822,16 @@ fn base64_encode(bytes: &[u8]) -> String {
         let value = (a << 16) | (b << 8) | c;
         out.push(ALPHABET[(value >> 18) as usize & 63] as char);
         out.push(ALPHABET[(value >> 12) as usize & 63] as char);
-        out.push(if chunk.len() > 1 { ALPHABET[(value >> 6) as usize & 63] as char } else { '=' });
-        out.push(if chunk.len() > 2 { ALPHABET[value as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            ALPHABET[(value >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            ALPHABET[value as usize & 63] as char
+        } else {
+            '='
+        });
     }
     out
 }

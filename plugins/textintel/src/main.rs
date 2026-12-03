@@ -41,6 +41,8 @@ impl Plugin for TextIntelPlugin {
             unique_id,
             &mut logs,
         )?;
+        // The update syntax is deliberate (SDK forward compatibility); see below.
+        #[allow(clippy::needless_update)]
         Ok(EventEnrichmentResult {
             annotations,
             views,

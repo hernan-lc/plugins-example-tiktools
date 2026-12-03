@@ -54,7 +54,9 @@ impl VoiceReference {
 pub fn valid_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 48
-        && id.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
         && !id.starts_with('-')
         && !id.ends_with('-')
 }
@@ -162,8 +164,10 @@ pub fn save_reference(
         created_at,
         source: source.to_owned(),
     };
-    let meta = serde_json::to_vec_pretty(&reference).context("could not encode reference metadata")?;
-    write_atomic(&meta_path(voices_dir, &id), &meta).context("could not write reference metadata")?;
+    let meta =
+        serde_json::to_vec_pretty(&reference).context("could not encode reference metadata")?;
+    write_atomic(&meta_path(voices_dir, &id), &meta)
+        .context("could not write reference metadata")?;
     Ok(reference)
 }
 
@@ -196,7 +200,7 @@ pub fn list_references(voices_dir: &Path) -> Vec<VoiceReference> {
         }
         references.push(reference);
     }
-    references.sort_by(|a, b| a.created_at.cmp(&b.created_at));
+    references.sort_by_key(|reference| reference.created_at);
     references
 }
 
@@ -205,7 +209,9 @@ pub fn list_references(voices_dir: &Path) -> Vec<VoiceReference> {
 /// reference parameter, so without this fallback reverb cannot speak at all.
 pub fn default_reference(voices_dir: &Path) -> Option<(VoiceReference, PathBuf)> {
     let references = list_references(voices_dir);
-    let latest = references.into_iter().max_by_key(|reference| reference.created_at)?;
+    let latest = references
+        .into_iter()
+        .max_by_key(|reference| reference.created_at)?;
     load_reference(voices_dir, &latest.id)
 }
 
@@ -259,9 +265,18 @@ mod tests {
 
     #[test]
     fn ids_are_stable_per_name_and_content() {
-        assert_eq!(reference_id("My Voice", b"abc"), reference_id("My Voice", b"abc"));
-        assert_ne!(reference_id("My Voice", b"abc"), reference_id("My Voice", b"abd"));
-        assert_ne!(reference_id("My Voice", b"abc"), reference_id("Other", b"abc"));
+        assert_eq!(
+            reference_id("My Voice", b"abc"),
+            reference_id("My Voice", b"abc")
+        );
+        assert_ne!(
+            reference_id("My Voice", b"abc"),
+            reference_id("My Voice", b"abd")
+        );
+        assert_ne!(
+            reference_id("My Voice", b"abc"),
+            reference_id("Other", b"abc")
+        );
     }
 
     #[test]
@@ -286,7 +301,16 @@ mod tests {
     #[test]
     fn save_list_load_and_delete_round_trip() {
         let dir = voices_dir();
-        let reference = save_reference(&dir, "Test Voice", b"wav-bytes", "hello world", "en", 4.5, "upload").unwrap();
+        let reference = save_reference(
+            &dir,
+            "Test Voice",
+            b"wav-bytes",
+            "hello world",
+            "en",
+            4.5,
+            "upload",
+        )
+        .unwrap();
         assert!(valid_id(&reference.id));
         assert!(audio_path(&dir, &reference.id).is_file());
         let listed = list_references(&dir);
@@ -306,7 +330,16 @@ mod tests {
     fn reuploading_identical_content_is_idempotent() {
         let dir = voices_dir();
         let first = save_reference(&dir, "Voice", b"same", "one", "en", 3.0, "upload").unwrap();
-        let second = save_reference(&dir, "Voice", b"same", "updated transcript", "en", 3.0, "upload").unwrap();
+        let second = save_reference(
+            &dir,
+            "Voice",
+            b"same",
+            "updated transcript",
+            "en",
+            3.0,
+            "upload",
+        )
+        .unwrap();
         assert_eq!(first.id, second.id);
         assert_eq!(list_references(&dir).len(), 1);
         assert_eq!(list_references(&dir)[0].transcript, "updated transcript");

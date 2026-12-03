@@ -382,7 +382,6 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn wav_encoder_writes_a_valid_pcm_header() {
         let samples = vec![0.0_f32, 0.5, -0.5, 1.0];
         let wav = encode_wav_pcm16(&samples, 24_000);
@@ -409,6 +408,7 @@ mod tests {
         assert!(waveform_peaks(&[], 10).is_empty());
     }
 
+    #[test]
     fn probes_wav_duration_from_container_metadata() {
         let path = std::env::temp_dir().join(format!(
             "tts-probe-test-{}.wav",
