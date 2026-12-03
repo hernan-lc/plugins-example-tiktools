@@ -228,6 +228,26 @@ pub fn load_reference(voices_dir: &Path, id: &str) -> Option<(VoiceReference, Pa
     audio.is_file().then_some((reference, audio))
 }
 
+/// Resolves the operator-facing spelling of a reference. Exact content-hashed
+/// ids remain canonical, but chat commands and action fields are much easier
+/// to use when the display name (or its slug) also works. Ambiguity is not
+/// possible here because exact ids win and the first matching display name is
+/// deterministic in creation order.
+pub fn resolve_reference(voices_dir: &Path, query: &str) -> Option<(VoiceReference, PathBuf)> {
+    if let Some(reference) = load_reference(voices_dir, query) {
+        return Some(reference);
+    }
+    let query = query.trim();
+    if query.is_empty() {
+        return None;
+    }
+    let slug = slugify(query);
+    let reference = list_references(voices_dir).into_iter().find(|reference| {
+        reference.name.eq_ignore_ascii_case(query) || slugify(&reference.name) == slug
+    })?;
+    load_reference(voices_dir, &reference.id)
+}
+
 pub fn delete_reference(voices_dir: &Path, id: &str) -> bool {
     if !valid_id(id) {
         return false;
@@ -323,6 +343,19 @@ mod tests {
         assert!(delete_reference(&dir, &reference.id));
         assert!(list_references(&dir).is_empty());
         assert!(load_reference(&dir, &reference.id).is_none());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolve_reference_accepts_display_names_and_slugs() {
+        let dir = voices_dir();
+        let reference =
+            save_reference(&dir, "memelser", b"wav-bytes", "hola", "es", 4.5, "upload").unwrap();
+        for query in [reference.id.as_str(), "memelser", "MeMelSer"] {
+            let (resolved, _) = resolve_reference(&dir, query).expect(query);
+            assert_eq!(resolved.id, reference.id);
+        }
+        assert!(resolve_reference(&dir, "missing").is_none());
         let _ = fs::remove_dir_all(&dir);
     }
 

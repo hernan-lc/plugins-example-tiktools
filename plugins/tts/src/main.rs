@@ -40,7 +40,6 @@ use tiktools_plugin_sdk::prelude::*;
 const DEFAULT_INFERENCE_STEPS: usize = 5;
 const GENERATED_MAX_AGE: Duration = Duration::from_secs(60 * 60);
 const GENERATED_MAX_BYTES: u64 = 64 * 1024 * 1024;
-
 enum LoadedEngine {
     Supertonic(Arc<TtsEngine>),
     Reverb(Arc<ReverbEngine>),
@@ -407,7 +406,7 @@ impl LocalTtsPlugin {
                     ));
                 }
                 let voices_dir = self.data_dir()?.join("references/voices");
-                let Some(loaded) = references::load_reference(&voices_dir, &id) else {
+                let Some(loaded) = references::resolve_reference(&voices_dir, &id) else {
                     return Err(PluginError::invalid_request(format!(
                         "unknown voice reference '{id}'; run reference-list to inspect the store"
                     )));
@@ -1696,10 +1695,12 @@ fn strip_prefix(text: &str, prefix: Option<&str>) -> String {
     let Some(prefix) = prefix.map(str::trim).filter(|value| !value.is_empty()) else {
         return text.to_owned();
     };
-    text.strip_prefix(prefix)
-        .map(str::trim_start)
-        .unwrap_or(text)
-        .to_owned()
+    // Automation filters match prefixes case-insensitively; the strip must
+    // agree or a command typed in another case would be spoken verbatim.
+    if text.len() >= prefix.len() && text[..prefix.len()].eq_ignore_ascii_case(prefix) {
+        return text[prefix.len()..].trim_start().to_owned();
+    }
+    text.to_owned()
 }
 
 fn file_reference(config: &Map<String, Value>) -> Option<Value> {
@@ -1912,6 +1913,7 @@ mod tests {
         assert_eq!(strip_prefix("hello world", Some("!voice")), "hello world");
         assert_eq!(strip_prefix("!voice", Some("!voice")), "");
         assert_eq!(strip_prefix("!voice hello", Some("")), "!voice hello");
+        assert_eq!(strip_prefix("!VOICE hello world", Some("!voice")), "hello world");
     }
 
     #[test]
