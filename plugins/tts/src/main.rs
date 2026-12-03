@@ -27,7 +27,6 @@ mod audioio;
 mod engine;
 mod gpu;
 mod references;
-mod reading;
 mod reverb;
 
 use asr::AsrEngine;
