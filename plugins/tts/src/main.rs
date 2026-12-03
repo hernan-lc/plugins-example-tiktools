@@ -13,6 +13,7 @@
 //! an `audio-play` host intent.
 
 use std::collections::HashMap;
+use std::collections::VecDeque;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -122,11 +123,24 @@ enum AsrState {
     Failed(String),
 }
 
+/// Playback handed off from synthesis workers to the main loop: synthesis is
+/// slow (reverb diffuses for minutes), so it runs off the dispatch thread and
+/// `poll` — which the host calls constantly — performs the actual play.
+struct PendingPlay {
+    path: String,
+    volume: f32,
+    overlap: Overlap,
+}
+
 #[derive(Default)]
 struct LocalTtsPlugin {
     state: Arc<Mutex<EngineState>>,
     engines: Arc<Mutex<HashMap<String, LoadedEngine>>>,
     prepare_turn: Arc<Mutex<()>>,
+    synth_turn: Arc<Mutex<()>>,
+    pending_plays: Arc<Mutex<VecDeque<PendingPlay>>>,
+    pending_logs: Arc<Mutex<VecDeque<String>>>,
+    synthesis_failure: Arc<Mutex<Option<String>>>,
     asr_state: Arc<Mutex<AsrState>>,
     audio: AudioEngine,
     data_dir: Option<PathBuf>,
@@ -177,6 +191,40 @@ impl Plugin for LocalTtsPlugin {
 
     fn poll(&mut self, _context: &PluginContext) -> PluginResult<PollResult> {
         let mut result = PollResult::default();
+        // Play what finished synthesizing since the last poll. Playback stays
+        // on the dispatch thread because AudioEngine is not thread-safe, and
+        // the host polls constantly, so the added latency is one interval.
+        let plays: Vec<PendingPlay> = self
+            .pending_plays
+            .lock()
+            .map(|mut queue| queue.drain(..).collect())
+            .unwrap_or_default();
+        for play in plays {
+            match self
+                .audio
+                .play_file(Path::new(&play.path), play.volume, play.overlap)
+            {
+                Ok(outcome) if outcome.played => {
+                    result.logs.push(format!("playing {}", play.path));
+                }
+                Ok(outcome) => {
+                    result.logs.push(format!(
+                        "playback skipped for {} ({})",
+                        play.path,
+                        outcome.reason.unwrap_or("unknown")
+                    ));
+                }
+                Err(error) => {
+                    result.logs.push(format!("playback failed for {}: {error}", play.path));
+                }
+            }
+        }
+        let logs: Vec<String> = self
+            .pending_logs
+            .lock()
+            .map(|mut queue| queue.drain(..).collect())
+            .unwrap_or_default();
+        result.logs.extend(logs);
         if let Some(event) = self.progress_event()? {
             result.events.push(event);
         }
@@ -192,7 +240,17 @@ impl LocalTtsPlugin {
     fn progress_event(&mut self) -> PluginResult<Option<PluginEvent>> {
         let engine = self.engine_state()?;
         let asr = self.asr_state_snapshot()?;
-        let Some((status, progress, message)) = select_progress_report(&engine, &asr) else {
+        let synthesis_failure = self
+            .synthesis_failure
+            .lock()
+            .ok()
+            .and_then(|mut slot| slot.take());
+        let report = if let Some(failure) = synthesis_failure {
+            Some(("failed", None, failure))
+        } else {
+            select_progress_report(&engine, &asr)
+        };
+        let Some((status, progress, message)) = report else {
             self.progress_fingerprint = None;
             return Ok(None);
         };
@@ -328,9 +386,9 @@ impl LocalTtsPlugin {
             ));
         }
         let overlap = match optional_string(config, "overlap").as_deref() {
-            None | Some("allow") => AudioOverlap::Allow,
-            Some("restart") => AudioOverlap::Restart,
-            Some("drop") => AudioOverlap::Drop,
+            None | Some("allow") => Overlap::Allow,
+            Some("restart") => Overlap::Restart,
+            Some("drop") => Overlap::Drop,
             Some(value) => {
                 return Err(PluginError::invalid_request(format!(
                     "unsupported overlap mode: {value}"
@@ -388,60 +446,90 @@ impl LocalTtsPlugin {
             .validate()
             .map_err(|error| PluginError::invalid_request(error.to_string()))?;
 
+        // Kick preparation if needed, then hand the synthesis to a worker:
+        // reverb diffuses for minutes and the dispatch thread must stay free
+        // to answer host polls, or the host restarts the plugin mid-synthesis
+        // ("plugin generation changed"). The finished WAV is queued for the
+        // next poll, which performs the playback on the main thread.
         self.start_preparation(&provider)?;
-        let cached = provider_models_cached(provider.as_str(), &self.data_dir()?.join("models"));
-        let ready_deadline = Instant::now() + Duration::from_secs(20);
-        let engine = loop {
-            if let Some(engine) = self
-                .engines
-                .lock()
-                .map_err(|_| PluginError::other("engines lock poisoned"))?
-                .get(provider.as_str())
-                .cloned()
-            {
-                break engine;
-            }
-            match self.engine_state()? {
-                EngineState::Downloading { provider: active, .. } | EngineState::Loading { provider: active }
-                    if active == provider && cached && Instant::now() < ready_deadline =>
-                {
-                    thread::sleep(Duration::from_millis(200));
+        let engines = Arc::clone(&self.engines);
+        let turn = Arc::clone(&self.synth_turn);
+        let pending_plays = Arc::clone(&self.pending_plays);
+        let pending_logs = Arc::clone(&self.pending_logs);
+        let synthesis_failure = Arc::clone(&self.synthesis_failure);
+        let data_dir = self.data_dir()?;
+        let provider_owned = provider.clone();
+        thread::Builder::new()
+            .name(format!("tts-{provider}-synthesis"))
+            .spawn(move || {
+                let fail = |message: String| {
+                    if let Ok(mut slot) = synthesis_failure.lock() {
+                        *slot = Some(message.clone());
+                    }
+                    if let Ok(mut queue) = pending_logs.lock() {
+                        queue.push_back(message);
+                    }
+                };
+                // Wait for the engine outside the synthesis turn so a model
+                // download does not stall speeches that are already possible.
+                let deadline = Instant::now() + Duration::from_secs(600);
+                let engine = loop {
+                    let resident = engines
+                        .lock()
+                        .ok()
+                        .and_then(|engines| engines.get(provider_owned.as_str()).cloned());
+                    if let Some(engine) = resident {
+                        break Some(engine);
+                    }
+                    if Instant::now() >= deadline {
+                        break None;
+                    }
+                    thread::sleep(Duration::from_millis(250));
+                };
+                let Some(engine) = engine else {
+                    fail(format!(
+                        "speech synthesis failed: {provider_owned} model is not ready; run prepare and wait"
+                    ));
+                    return;
+                };
+                let _turn = turn.lock();
+                match engine.synthesize(&request) {
+                    Ok(output) => {
+                        let generated_dir = data_dir.join("generated");
+                        prune_generated(&generated_dir);
+                        match write_wav(&generated_dir, &output.wav) {
+                            Ok(path) => {
+                                if let Ok(mut queue) = pending_logs.lock() {
+                                    queue.push_back(format!(
+                                        "synthesized {} bytes at {} Hz with {}",
+                                        output.wav.len(),
+                                        output.sample_rate,
+                                        engine.provider_id()
+                                    ));
+                                }
+                                if let Ok(mut queue) = pending_plays.lock() {
+                                    queue.push_back(PendingPlay {
+                                        path: path.to_string_lossy().into_owned(),
+                                        volume,
+                                        overlap,
+                                    });
+                                }
+                            }
+                            Err(error) => fail(format!("could not write synthesized audio: {error}")),
+                        }
+                    }
+                    Err(error) => fail(format!("speech synthesis failed: {error}")),
                 }
-                // Another provider is preparing: this one is queued behind it,
-                // so keep waiting within the same deadline.
-                EngineState::Downloading { .. } | EngineState::Loading { .. }
-                    if cached && Instant::now() < ready_deadline =>
-                {
-                    thread::sleep(Duration::from_millis(200));
-                }
-                state => {
-                    return Err(PluginError::other(format!(
-                        "speech model is not ready: {}. Run prepare and wait for status to become ready.",
-                        preparation_summary(&state)
-                    )))
-                }
-            }
-        };
-        let output = engine
-            .synthesize(&request)
-            .map_err(|error| PluginError::other(format!("speech synthesis failed: {error}")))?;
-        let generated_dir = self.data_dir()?.join("generated");
-        prune_generated(&generated_dir);
-        let path = write_wav(&generated_dir, &output.wav)?;
-        let path_string = path.to_string_lossy().into_owned();
+            })
+            .map_err(|error| PluginError::other(format!("could not start synthesis worker: {error}")))?;
 
-        Ok(ActionResult::summary("Speech synthesized")
-            .result(json!({
-                "provider": engine.provider_id(),
-                "sampleRate": output.sample_rate,
-                "bytes": output.wav.len(),
-                "path": path_string,
-            }))
-            .intent(HostIntent::audio_play(
-                AudioPlayIntent::from_path(path_string)
-                    .volume(volume)
-                    .overlap(overlap),
-            )))
+        Ok(ActionResult::summary(format!(
+            "Speech synthesis queued for {provider}; it plays when ready"
+        ))
+        .result(json!({
+            "provider": provider,
+            "queued": true,
+        })))
     }
 
     fn audio_download(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
