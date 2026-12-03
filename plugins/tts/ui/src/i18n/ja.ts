@@ -125,7 +125,13 @@ export const japanese: Record<TranslationKey, string> = {
   referencesAuto: '自動',
   referencesAutoRunning: '転写中…',
   referencesAutoHint: 'ローカルASRで音声を転写し、確認用に転写テキストを入力します',
-  // Auto-prepare toggle.
-  engineAutoPrepare: '自動で準備',
-  engineAutoPrepareHint: 'このページを開いたときにバックグラウンドでエンジンを準備します',
+  // Auto-prepare toggles and cache state.
+  engineAutoPrepare: '自動で読み込む',
+  engineAutoPrepareHint: 'ページを開いたときにこのプロバイダーを準備します',
+  asrAutoPrepare: 'ASRも自動で読み込む',
+  asrAutoPrepareHint: '文字起こしモデルもバックグラウンドで準備します',
+  engineCached: 'モデルはキャッシュ済み',
+  engineNotCached: '未ダウンロード',
+  modelsTitle: 'モデルの準備',
+  engineModelTitle: 'TTS音声モデル',
 };

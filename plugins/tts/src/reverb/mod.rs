@@ -131,12 +131,32 @@ where
         .timeout(std::time::Duration::from_secs(30 * 60))
         .build()?;
     let entries = manifest();
-    for (index, (path, repo, revision, expected)) in entries.iter().enumerate() {
+    let total_bytes = entries
+        .iter()
+        .map(|(_, _, _, expected)| expected.size)
+        .sum::<u64>()
+        .max(1);
+    let mut finished_bytes = 0_u64;
+    for (path, repo, revision, expected) in entries.iter() {
         let destination = model_dir.join(path);
         if !cached_file_valid(&destination, expected) {
-            download_file(&client, model_dir, path, expected, repo, revision)?;
+            let base = finished_bytes;
+            let file_size = expected.size;
+            let report = &on_progress;
+            download_file(
+                &client,
+                model_dir,
+                path,
+                expected,
+                repo,
+                revision,
+                Some(&mut move |written| {
+                    report((base + written.min(file_size)) as f32 / total_bytes as f32);
+                }),
+            )?;
         }
-        on_progress((index + 1) as f32 / entries.len() as f32);
+        finished_bytes += expected.size;
+        on_progress((finished_bytes as f32 / total_bytes as f32).min(1.0));
     }
     Ok(())
 }

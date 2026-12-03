@@ -10,12 +10,14 @@ export interface PreparationStatus {
 export interface EngineStatus {
   provider: string;
   ready: boolean;
+  cached: boolean;
   voices: string[];
   preparation: PreparationStatus;
 }
 
 export interface AsrStatus {
   ready: boolean;
+  cached: boolean;
   preparation: PreparationStatus;
 }
 
@@ -64,6 +66,7 @@ export function readEngineStatus(value: unknown): EngineStatus | null {
   return {
     provider: typeof record.provider === 'string' ? record.provider : 'supertonic',
     ready: record.ready === true,
+    cached: record.cached === true,
     voices: Array.isArray(record.voices)
       ? record.voices.filter((voice): voice is string => typeof voice === 'string')
       : [],
@@ -76,6 +79,7 @@ export function readAsrStatus(value: unknown): AsrStatus | null {
   if (!record) return null;
   return {
     ready: record.ready === true,
+    cached: record.cached === true,
     preparation: readPreparation(record.preparation),
   };
 }

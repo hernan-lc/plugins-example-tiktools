@@ -125,7 +125,13 @@ export const chinese: Record<TranslationKey, string> = {
   referencesAuto: '自动',
   referencesAutoRunning: '转写中…',
   referencesAutoHint: '用本地 ASR 转写音频并填入转写文本以供检查',
-  // Auto-prepare toggle.
-  engineAutoPrepare: '自动准备',
-  engineAutoPrepareHint: '打开此页面时在后台准备引擎',
+  // Auto-prepare toggles and cache state.
+  engineAutoPrepare: '自动加载',
+  engineAutoPrepareHint: '打开此页面时准备该提供商',
+  asrAutoPrepare: '自动加载 ASR',
+  asrAutoPrepareHint: '同时在后台准备转写模型',
+  engineCached: '模型已缓存',
+  engineNotCached: '尚未下载',
+  modelsTitle: '模型准备',
+  engineModelTitle: 'TTS 语音模型',
 };

@@ -125,7 +125,13 @@ export const french: Record<TranslationKey, string> = {
   referencesAuto: 'Auto',
   referencesAutoRunning: 'Transcription…',
   referencesAutoHint: 'Transcrit l’audio avec l’ASR local et remplit la transcription pour révision',
-  // Auto-prepare toggle.
-  engineAutoPrepare: 'Préparer automatiquement',
-  engineAutoPrepareHint: 'Prépare le moteur en arrière-plan à l’ouverture de cette page',
+  // Auto-prepare toggles and cache state.
+  engineAutoPrepare: 'Charger automatiquement',
+  engineAutoPrepareHint: 'Prépare ce fournisseur à l’ouverture de la page',
+  asrAutoPrepare: 'Charger l’ASR automatiquement',
+  asrAutoPrepareHint: 'Prépare aussi la transcription en arrière-plan',
+  engineCached: 'modèle en cache',
+  engineNotCached: 'non téléchargé',
+  modelsTitle: 'Préparation des modèles',
+  engineModelTitle: 'Modèle de voix TTS',
 };

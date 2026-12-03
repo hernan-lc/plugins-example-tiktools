@@ -126,7 +126,7 @@ struct LocalTtsPlugin {
 
 impl Plugin for LocalTtsPlugin {
     fn initialize(&mut self, _context: &PluginContext) -> PluginResult<()> {
-        let data_dir = tiktools_plugin_sdk::process::data_dir()?.join("tts");
+        let data_dir = scoped_data_dir(&tiktools_plugin_sdk::process::data_dir()?);
         fs::create_dir_all(data_dir.join("models")).map_err(|error| {
             PluginError::other(format!("could not create model directory: {error}"))
         })?;
@@ -240,6 +240,7 @@ impl LocalTtsPlugin {
                     .count()
             })
             .unwrap_or_default();
+        let cached = provider_models_cached(requested_provider.as_str(), &model_dir);
         let state = self.engine_state()?;
         let provider_matches = state_provider(&state) == Some(requested_provider.as_str());
         let ready = provider_matches && matches!(state, EngineState::Ready(_));
@@ -264,6 +265,7 @@ impl LocalTtsPlugin {
         .result(json!({
             "provider": requested_provider,
             "ready": ready,
+            "cached": cached,
             "voices": voices,
             "modelDir": model_dir,
             "generatedDir": generated_dir,
@@ -423,7 +425,6 @@ impl LocalTtsPlugin {
         )
     }
 
-
     /// Report the source duration of a local path or URL without decoding or
     /// requiring any engine: the UI uses it to size the trim slider.
     fn audio_probe(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
@@ -433,8 +434,8 @@ impl LocalTtsPlugin {
         if cleanup_download {
             let _ = fs::remove_file(&input);
         }
-        let seconds = probed
-            .map_err(|error| PluginError::other(format!("audio probe failed: {error}")))?;
+        let seconds =
+            probed.map_err(|error| PluginError::other(format!("audio probe failed: {error}")))?;
         Ok(
             ActionResult::summary(format!("Audio duration {:.1}s", seconds)).result(json!({
                 "duration": seconds,
@@ -516,8 +517,14 @@ impl LocalTtsPlugin {
                 let engine = self.ready_asr_engine()?;
                 let transcription = engine
                     .transcribe_wav(&wav, language_hint.as_deref())
-                    .map_err(|error| PluginError::other(format!("ASR transcription failed: {error}")))?;
-                (transcription.text.trim().to_owned(), transcription.language, true)
+                    .map_err(|error| {
+                        PluginError::other(format!("ASR transcription failed: {error}"))
+                    })?;
+                (
+                    transcription.text.trim().to_owned(),
+                    transcription.language,
+                    true,
+                )
             }
         };
         if transcript.is_empty() {
@@ -556,13 +563,15 @@ impl LocalTtsPlugin {
             speak_config["language"] = json!(language);
         }
         Ok(
-            ActionResult::summary(format!("Voice reference '{}' stored", reference.name)).result(json!({
-                "reference": reference.to_json(&voices_dir),
-                "transcribed": transcribed,
-                "sampleRate": converted.sample_rate,
-                "sourceDuration": converted.source_duration,
-                "speakConfig": speak_config,
-            })),
+            ActionResult::summary(format!("Voice reference '{}' stored", reference.name)).result(
+                json!({
+                    "reference": reference.to_json(&voices_dir),
+                    "transcribed": transcribed,
+                    "sampleRate": converted.sample_rate,
+                    "sourceDuration": converted.source_duration,
+                    "speakConfig": speak_config,
+                }),
+            ),
         )
     }
 
@@ -588,10 +597,12 @@ impl LocalTtsPlugin {
                 "unknown voice reference '{id}'"
             )));
         }
-        Ok(ActionResult::summary("Voice reference deleted").result(json!({
-            "deleted": true,
-            "id": id,
-        })))
+        Ok(
+            ActionResult::summary("Voice reference deleted").result(json!({
+                "deleted": true,
+                "id": id,
+            })),
+        )
     }
 
     fn doctor(&mut self) -> PluginResult<ActionResult> {
@@ -615,13 +626,7 @@ impl LocalTtsPlugin {
                 })
             })
             .collect::<Vec<_>>();
-        let asr_cached = asr::manifest::FILES.iter().all(|(path, size, _)| {
-            let path = model_dir.join("asr").join(path);
-            path.is_file()
-                && fs::metadata(&path)
-                    .map(|metadata| metadata.len() == *size)
-                    .unwrap_or(false)
-        });
+        let asr_cached = asr_models_cached(&model_dir);
         let mut reference_files = Vec::new();
         let mut reference_count = 0_usize;
         let mut reference_bytes = 0_u64;
@@ -868,9 +873,11 @@ impl LocalTtsPlugin {
 
     fn asr_status(&mut self) -> PluginResult<ActionResult> {
         let state = self.asr_state_snapshot()?;
+        let cached = asr_models_cached(&self.data_dir()?.join("models"));
         Ok(
             ActionResult::summary(asr_preparation_summary(&state)).result(json!({
                 "ready": matches!(state, AsrState::Ready(_)),
+                "cached": cached,
                 "model": asr::MODEL_ID,
                 "languages": asr::SUPPORTED_LANGUAGES,
                 "preparation": asr_preparation_result(&state),
@@ -1181,6 +1188,35 @@ impl LocalTtsPlugin {
     }
 }
 
+/// Some hosts pass the shared plugin-data root while newer hosts pass the
+/// plugin-specific directory. Accept both without creating `tts/tts`; when an
+/// old nested directory already has data, keep reading it instead of
+/// orphaning downloaded models.
+fn scoped_data_dir(base: &Path) -> PathBuf {
+    if base.file_name().and_then(|name| name.to_str()) != Some("tts") {
+        return base.join("tts");
+    }
+    let nested = base.join("tts");
+    let direct_populated = ["models", "generated", "references", "settings.json", "storage.json"]
+        .iter()
+        .any(|name| base.join(name).exists());
+    if direct_populated || !nested.exists() {
+        base.to_path_buf()
+    } else {
+        nested
+    }
+}
+
+fn asr_models_cached(model_dir: &Path) -> bool {
+    asr::manifest::FILES.iter().all(|(path, size, _)| {
+        let path = model_dir.join("asr").join(path);
+        path.is_file()
+            && fs::metadata(&path)
+                .map(|metadata| metadata.len() == *size)
+                .unwrap_or(false)
+    })
+}
+
 fn validate_provider(provider: &str) -> PluginResult<()> {
     match provider {
         "supertonic" | reverb::PROVIDER_ID => Ok(()),
@@ -1239,9 +1275,7 @@ fn select_progress_report(
                 "Downloading ASR model".to_owned(),
             ))
         }
-        AsrState::Loading => {
-            return Some(("loading", None, "Loading ASR model".to_owned()))
-        }
+        AsrState::Loading => return Some(("loading", None, "Loading ASR model".to_owned())),
         _ => {}
     }
     if let EngineState::Failed { provider, error } = engine {
@@ -1732,10 +1766,7 @@ mod tests {
     fn progress_report_falls_back_to_asr_and_failures() {
         let engine = EngineState::Idle;
         let asr = AsrState::Loading;
-        assert_eq!(
-            select_progress_report(&engine, &asr).unwrap().0,
-            "loading"
-        );
+        assert_eq!(select_progress_report(&engine, &asr).unwrap().0, "loading");
         let asr = AsrState::Failed("network".to_owned());
         let (status, _, message) = select_progress_report(&engine, &asr).unwrap();
         assert_eq!(status, "failed");
@@ -1755,6 +1786,23 @@ mod tests {
     }
 
     #[test]
+    fn scoped_data_dir_accepts_root_and_plugin_specific_hosts() {
+        let root = std::env::temp_dir().join(format!(
+            "tts-data-dir-test-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        assert_eq!(scoped_data_dir(&root), root.join("tts"));
+        let specific = root.join("tts");
+        fs::create_dir_all(&specific).unwrap();
+        assert_eq!(scoped_data_dir(&specific), specific);
+        fs::create_dir_all(specific.join("tts")).unwrap();
+        assert_eq!(scoped_data_dir(&specific), specific.join("tts"));
+        fs::create_dir_all(specific.join("models")).unwrap();
+        assert_eq!(scoped_data_dir(&specific), specific);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn progress_event_is_edge_triggered_per_percent() {
         let mut plugin = LocalTtsPlugin::default();
         assert!(plugin.progress_event().unwrap().is_none());
@@ -1765,12 +1813,18 @@ mod tests {
         let first = plugin.progress_event().unwrap().expect("first emission");
         assert_eq!(first.event_type, "plugin.progress");
         assert_eq!(first.data["status"], "downloading");
-        assert!(plugin.progress_event().unwrap().is_none(), "same percent must not repeat");
+        assert!(
+            plugin.progress_event().unwrap().is_none(),
+            "same percent must not repeat"
+        );
         *plugin.state.lock().unwrap() = EngineState::Downloading {
             provider: "supertonic".to_owned(),
             progress: 0.2,
         };
-        assert!(plugin.progress_event().unwrap().is_some(), "a new percent emits again");
+        assert!(
+            plugin.progress_event().unwrap().is_some(),
+            "a new percent emits again"
+        );
     }
 
     #[test]

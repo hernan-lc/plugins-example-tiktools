@@ -132,14 +132,51 @@ export function useTts() {
   }
 
   const autoPrepare = ref(false);
+  const autoPrepareAsr = ref(false);
   let autoPrepareArmed = true;
+  let autoPrepareAsrArmed = true;
+  const settingsValues: Record<string, unknown> = {};
+  let settingsLoaded = false;
+
+  async function persistSettings(patch: Record<string, unknown>): Promise<void> {
+    if (!settingsLoaded) {
+      try {
+        Object.assign(settingsValues, await broker.getSettings());
+        settingsLoaded = true;
+      } catch {
+        // The write below is still better than losing the user's new choice.
+      }
+    }
+    Object.assign(settingsValues, patch);
+    try {
+      await broker.setSettings({ ...settingsValues });
+    } catch {
+      // Settings persistence is best-effort; the choice still applies this session.
+    }
+  }
+
+  async function setProvider(value: 'supertonic' | 'reverb-tts'): Promise<void> {
+    if (provider.value === value) return;
+    provider.value = value;
+    await persistSettings({ provider: value });
+    await refresh();
+  }
 
   async function setAutoPrepare(enabled: boolean): Promise<void> {
     autoPrepare.value = enabled;
-    try {
-      await broker.setSettings({ autoPrepare: enabled });
-    } catch {
-      // Settings persistence is best-effort; the toggle still applies this session.
+    await persistSettings({ autoPrepare: enabled });
+    if (enabled) {
+      autoPrepareArmed = true;
+      maybeAutoPrepare();
+    }
+  }
+
+  async function setAutoPrepareAsr(enabled: boolean): Promise<void> {
+    autoPrepareAsr.value = enabled;
+    await persistSettings({ autoPrepareAsr: enabled });
+    if (enabled) {
+      autoPrepareAsrArmed = true;
+      maybeAutoPrepareAsr();
     }
   }
 
@@ -154,21 +191,38 @@ export function useTts() {
     }
   }
 
+  function maybeAutoPrepareAsr(): void {
+    if (!autoPrepareAsrArmed || !autoPrepareAsr.value) return;
+    const state = asr.value?.preparation.status;
+    if (state === 'idle' || state === 'failed') {
+      autoPrepareAsrArmed = false;
+      void prepareAsr();
+    }
+  }
+
+  function maybeAutoPrepareAll(): void {
+    maybeAutoPrepare();
+    maybeAutoPrepareAsr();
+  }
+
   function start() {
-    unsubscribeProgress = broker.subscribe('plugin.progress', (data) => {
+    unsubscribeProgress = broker.subscribe('plugin.event', (data) => {
       if (!data || typeof data !== 'object') return;
-      const event = data as { pluginId?: unknown; state?: unknown; progress?: unknown; message?: unknown };
-      if (event.pluginId !== PLUGIN_ID) return;
+      const envelope = data as { pluginId?: unknown; eventType?: unknown; event?: unknown };
+      if (envelope.pluginId !== PLUGIN_ID || envelope.eventType !== 'plugin.progress') return;
+      if (!envelope.event || typeof envelope.event !== 'object') return;
+      const event = envelope.event as { state?: unknown; status?: unknown; progress?: unknown; message?: unknown };
+      const state = typeof event.state === 'string' ? event.state : event.status;
       if (
-        event.state !== 'downloading'
-        && event.state !== 'loading'
-        && event.state !== 'ready'
-        && event.state !== 'failed'
+        state !== 'downloading'
+        && state !== 'loading'
+        && state !== 'ready'
+        && state !== 'failed'
       ) {
         return;
       }
       liveProgress.value = {
-        state: event.state,
+        state,
         progress: typeof event.progress === 'number' ? event.progress : undefined,
         message: typeof event.message === 'string' ? event.message : '',
       };
@@ -178,10 +232,18 @@ export function useTts() {
     void broker
       .getSettings()
       .then((values) => {
+        Object.assign(settingsValues, values ?? {});
+        settingsLoaded = true;
         autoPrepare.value = values?.autoPrepare === true;
+        autoPrepareAsr.value = values?.autoPrepareAsr === true;
+        if (values?.provider === 'supertonic' || values?.provider === 'reverb-tts') {
+          provider.value = values.provider;
+        }
       })
-      .catch(() => {});
-    void refresh().finally(() => maybeAutoPrepare());
+      .catch(() => {})
+      .finally(() => {
+        void refresh().finally(() => maybeAutoPrepareAll());
+      });
     timer = setInterval(() => void refresh(), POLL_MS);
   }
 
@@ -208,7 +270,10 @@ export function useTts() {
     busy,
     execute,
     autoPrepare,
+    autoPrepareAsr,
     setAutoPrepare,
+    setAutoPrepareAsr,
+    setProvider,
     refresh,
     prepareEngine,
     prepareAsr,

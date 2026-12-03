@@ -131,8 +131,14 @@ export const english = {
   referencesAuto: 'Auto',
   referencesAutoRunning: 'Transcribing…',
   referencesAutoHint: 'Transcribe the audio with local ASR and fill the transcript for review',
-  // Auto-prepare toggle.
-  engineAutoPrepare: 'Prepare automatically',
-  engineAutoPrepareHint: 'Prepare the engine in the background when this page opens',
+  // Auto-prepare toggles and cache state.
+  engineAutoPrepare: 'Load automatically',
+  engineAutoPrepareHint: 'Prepare this provider when the page opens',
+  asrAutoPrepare: 'Load ASR automatically',
+  asrAutoPrepareHint: 'Also prepare transcription in the background',
+  engineCached: 'model cached',
+  engineNotCached: 'not downloaded',
+  modelsTitle: 'Model setup',
+  engineModelTitle: 'Speech voice model',
 } as const;
 export type TranslationKey = keyof typeof english;

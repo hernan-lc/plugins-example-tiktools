@@ -201,13 +201,22 @@ where
     let client = reqwest::blocking::Client::builder()
         .timeout(std::time::Duration::from_secs(30 * 60))
         .build()?;
-    for (index, (path, size, sha256)) in manifest::FILES.iter().enumerate() {
+    let total_bytes = manifest::FILES
+        .iter()
+        .map(|(_, size, _)| *size)
+        .sum::<u64>()
+        .max(1);
+    let mut finished_bytes = 0_u64;
+    for (path, size, sha256) in manifest::FILES.iter() {
         let expected = ManifestEntry {
             sha256: (*sha256).to_owned(),
             size: *size,
         };
         let destination = model_dir.join(path);
         if !cached_file_valid(&destination, &expected) {
+            let base = finished_bytes;
+            let file_size = expected.size;
+            let report = &on_progress;
             download_file(
                 &client,
                 model_dir,
@@ -215,9 +224,13 @@ where
                 &expected,
                 manifest::REPO,
                 manifest::REVISION,
+                Some(&mut move |written| {
+                    report((base + written.min(file_size)) as f32 / total_bytes as f32);
+                }),
             )?;
         }
-        on_progress((index + 1) as f32 / manifest::FILES.len() as f32);
+        finished_bytes += expected.size;
+        on_progress((finished_bytes as f32 / total_bytes as f32).min(1.0));
     }
     Ok(())
 }

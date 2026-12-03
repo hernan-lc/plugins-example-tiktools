@@ -64,7 +64,7 @@ watch([language, name], () => {
 /// Effective slider window: the real audio length when probed, otherwise the
 /// 30s reference cap the backend enforces anyway.
 const sliderMax = computed(() => {
-  if (sourceDuration.value > 0) return Math.max(30, Math.ceil(sourceDuration.value));
+  if (sourceDuration.value > 0) return Math.max(0.1, Math.min(600, sourceDuration.value));
   return 30;
 });
 const transcribing = ref(false);

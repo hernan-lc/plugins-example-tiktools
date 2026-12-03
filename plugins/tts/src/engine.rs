@@ -4,7 +4,7 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::Mutex,
-    time::Duration,
+    time::{Duration, UNIX_EPOCH},
 };
 
 use anyhow::{anyhow, Context, Result};
@@ -135,12 +135,67 @@ fn hash_file(path: &Path) -> Result<(u64, String)> {
     Ok((size, hex_digest(&hasher.finalize())))
 }
 
+fn verified_marker_path(path: &Path) -> PathBuf {
+    let mut marker = path.as_os_str().to_os_string();
+    marker.push(".verified");
+    PathBuf::from(marker)
+}
+
+fn verification_stamp(path: &Path, expected: &ManifestEntry) -> Option<String> {
+    let metadata = fs::metadata(path).ok()?;
+    if !metadata.is_file() || metadata.len() != expected.size {
+        return None;
+    }
+    let modified = metadata
+        .modified()
+        .ok()?
+        .duration_since(UNIX_EPOCH)
+        .ok()?
+        .as_millis();
+    Some(format!(
+        "tiktools-model-v1\nsize={}\nsha256={}\nmtime={modified}\n",
+        expected.size,
+        expected.sha256.to_ascii_lowercase()
+    ))
+}
+
+fn write_verified_marker(path: &Path, expected: &ManifestEntry) {
+    let Some(stamp) = verification_stamp(path, expected) else {
+        return;
+    };
+    let _ = fs::write(verified_marker_path(path), stamp);
+}
+
+fn remove_verified_marker(path: &Path) {
+    let _ = fs::remove_file(verified_marker_path(path));
+}
+
+/// Checks a cached model against the pinned hash. The first successful check
+/// leaves a small marker with size and mtime; later process starts can trust
+/// that local validation cache instead of re-hashing multi-GB ONNX files.
 pub(crate) fn cached_file_valid(path: &Path, expected: &ManifestEntry) -> bool {
+    if let Some(stamp) = verification_stamp(path, expected) {
+        if fs::read_to_string(verified_marker_path(path))
+            .map(|cached| cached == stamp)
+            .unwrap_or(false)
+        {
+            return true;
+        }
+    }
     match hash_file(path) {
         Ok((size, digest)) => {
-            size == expected.size && digest.eq_ignore_ascii_case(&expected.sha256)
+            let valid = size == expected.size && digest.eq_ignore_ascii_case(&expected.sha256);
+            if valid {
+                write_verified_marker(path, expected);
+            } else {
+                remove_verified_marker(path);
+            }
+            valid
         }
-        Err(_) => false,
+        Err(_) => {
+            remove_verified_marker(path);
+            false
+        }
     }
 }
 
@@ -170,6 +225,7 @@ pub(crate) fn download_file(
     expected: &ManifestEntry,
     repo: &str,
     revision: &str,
+    mut on_bytes: Option<&mut dyn FnMut(u64)>,
 ) -> Result<PathBuf> {
     let destination = model_dir.join(file);
     if let Some(parent) = destination.parent() {
@@ -191,7 +247,21 @@ pub(crate) fn download_file(
         written: 0,
     };
     let mut limited = response.take(expected.size.saturating_add(1));
-    let copy_result = std::io::copy(&mut limited, &mut writer);
+    let mut buffer = [0_u8; 128 * 1024];
+    let copy_result = loop {
+        match limited.read(&mut buffer) {
+            Ok(0) => break Ok(()),
+            Ok(read) => {
+                if let Err(error) = writer.write_all(&buffer[..read]) {
+                    break Err(error);
+                }
+                if let Some(callback) = on_bytes.as_deref_mut() {
+                    callback(writer.written);
+                }
+            }
+            Err(error) => break Err(error),
+        }
+    };
     if let Err(error) = copy_result {
         let _ = fs::remove_file(&temporary);
         return Err(error).with_context(|| format!("download of {file} failed"));
@@ -211,6 +281,7 @@ pub(crate) fn download_file(
     }
     fs::rename(&temporary, &destination)
         .with_context(|| format!("could not finalize {}", destination.display()))?;
+    write_verified_marker(&destination, expected);
     Ok(destination)
 }
 
@@ -224,8 +295,13 @@ where
         .timeout(Duration::from_secs(1800))
         .build()?;
     let mut paths = HashMap::new();
-    let total = MODEL_FILES.len();
-    for (index, file) in MODEL_FILES.iter().enumerate() {
+    let total_bytes = MODEL_FILES
+        .iter()
+        .filter_map(|file| trusted.get(file).map(|entry| entry.size))
+        .sum::<u64>()
+        .max(1);
+    let mut finished_bytes = 0_u64;
+    for file in MODEL_FILES.iter() {
         let expected = trusted
             .get(file)
             .ok_or_else(|| anyhow!("missing trusted metadata for {file}"))?;
@@ -236,6 +312,9 @@ where
             if path.exists() {
                 let _ = fs::remove_file(&path);
             }
+            let base = finished_bytes;
+            let file_size = expected.size;
+            let report = &on_progress;
             download_file(
                 &client,
                 model_dir,
@@ -243,10 +322,14 @@ where
                 expected,
                 MODEL_REPO,
                 MODEL_REVISION,
+                Some(&mut move |written| {
+                    report((base + written.min(file_size)) as f32 / total_bytes as f32);
+                }),
             )?
         };
+        finished_bytes += expected.size;
         paths.insert((*file).to_owned(), path);
-        on_progress((index + 1) as f32 / total as f32);
+        on_progress((finished_bytes as f32 / total_bytes as f32).min(1.0));
     }
 
     let voice_files = ["M1", "M2", "M3", "M4", "M5", "F1", "F2", "F3", "F4", "F5"]
@@ -989,5 +1072,28 @@ mod tests {
     fn embedded_manifest_covers_every_model_file() {
         let manifest = trusted_manifest().unwrap();
         assert_eq!(manifest.len(), MODEL_FILES.len());
+    }
+
+    #[test]
+    fn cached_file_valid_writes_marker_and_rejects_changed_size() {
+        let root = std::env::temp_dir().join(format!(
+            "tts-model-cache-test-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("model.bin");
+        fs::write(&path, b"abc").unwrap();
+        let expected = ManifestEntry {
+            sha256: hex_digest(&Sha256::digest(b"abc")),
+            size: 3,
+        };
+        assert!(cached_file_valid(&path, &expected));
+        let marker = verified_marker_path(&path);
+        assert!(marker.is_file());
+        assert!(cached_file_valid(&path, &expected));
+        fs::write(&path, b"abcd").unwrap();
+        assert!(!cached_file_valid(&path, &expected));
+        assert!(!marker.exists());
+        let _ = fs::remove_dir_all(&root);
     }
 }

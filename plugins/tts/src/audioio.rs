@@ -100,11 +100,71 @@ fn sanitize_component(value: &str) -> String {
         .collect()
 }
 
+fn positive_seconds(seconds: f64) -> Option<f64> {
+    (seconds.is_finite() && seconds > 0.0).then_some(seconds)
+}
+
+fn probe_container_duration(path: &Path) -> Result<Option<f64>> {
+    let file = fs::File::open(path)
+        .with_context(|| format!("could not open audio file {}", path.display()))?;
+    let mss = MediaSourceStream::new(Box::new(file), Default::default());
+    let mut hint = Hint::new();
+    if let Some(extension) = path.extension().and_then(|extension| extension.to_str()) {
+        hint.with_extension(extension);
+    }
+    let format = get_probe()
+        .probe(
+            &hint,
+            mss,
+            FormatOptions::default(),
+            MetadataOptions::default(),
+        )
+        .map_err(|error| anyhow!("could not identify audio format: {error}"))?;
+    let Some(track) = format.default_track(TrackType::Audio) else {
+        return Ok(None);
+    };
+    if let (Some(time_base), Some(duration)) = (track.time_base, track.duration) {
+        if let Some(seconds) = time_base
+            .calc_duration(duration)
+            .map(|time| time.as_secs_f64())
+            .and_then(positive_seconds)
+        {
+            return Ok(Some(seconds));
+        }
+    }
+    if let (Some(time_base), Some(duration)) =
+        (format.media_info().time_base, format.media_info().duration)
+    {
+        if let Some(seconds) = time_base
+            .calc_duration(duration)
+            .map(|time| time.as_secs_f64())
+            .and_then(positive_seconds)
+        {
+            return Ok(Some(seconds));
+        }
+    }
+    if let (Some(frames), Some(rate)) = (
+        track.num_frames,
+        track
+            .codec_params
+            .as_ref()
+            .and_then(|params| params.audio())
+            .and_then(|params| params.sample_rate),
+    ) {
+        if rate > 0 {
+            return Ok(positive_seconds(frames as f64 / f64::from(rate)));
+        }
+    }
+    Ok(None)
+}
 
 /// Report the source duration so the UI can size its trim slider without
-/// requiring any engine. Uses the decode path, which already caps input at
-/// MAX_INPUT_SECONDS and handles every supported container uniformly.
+/// requiring any engine. Container metadata answers immediately for normal
+/// files; only streams without duration metadata fall back to full decoding.
 pub fn probe_audio_duration(path: &Path) -> Result<f64> {
+    if let Some(seconds) = probe_container_duration(path)? {
+        return Ok(seconds);
+    }
     let converted = decode_and_resample(path, 0.0, None)?;
     Ok(converted.source_duration)
 }
@@ -267,5 +327,29 @@ mod tests {
     #[test]
     fn sanitizes_file_components() {
         assert_eq!(sanitize_component("a b/c?.mp3"), "abcmp3");
+    }
+
+    #[test]
+    fn probes_wav_duration_from_container_metadata() {
+        let path = std::env::temp_dir().join(format!(
+            "tts-probe-test-{}.wav",
+            uuid::Uuid::new_v4().simple()
+        ));
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 16_000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        {
+            let mut writer = hound::WavWriter::create(&path, spec).unwrap();
+            for index in 0..40_000 {
+                writer.write_sample((index % 200) as i16).unwrap();
+            }
+            writer.finalize().unwrap();
+        }
+        let seconds = probe_audio_duration(&path).unwrap();
+        let _ = fs::remove_file(path);
+        assert!((seconds - 2.5).abs() < 0.02);
     }
 }
