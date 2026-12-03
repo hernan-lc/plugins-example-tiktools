@@ -1,5 +1,6 @@
-//! Schema-backed Rust consumer. The data files are vendored from the SDK;
-//! changes to the contract do not require hand-maintained model copies.
+//! Schema-backed contract validation for the outbound OBS bridge protocol.
+//! Owned by this crate since the universal widget SDK was retired: the
+//! schemas are the wire contract, not a vendored upstream sync.
 use serde_json::Value;
 pub fn validate(schema: &Value, value: &Value, root: &Value, depth: usize) -> bool {
     if depth > 64 {
@@ -121,14 +122,14 @@ pub fn validate(schema: &Value, value: &Value, root: &Value, depth: usize) -> bo
 }
 pub fn valid_event(value: &Value) -> bool {
     let schema: Value =
-        serde_json::from_str(include_str!("schemas/event.schema.json")).expect("bundled schema");
+        serde_json::from_str(include_str!("contracts/event.schema.json")).expect("bundled schema");
     if !validate(&schema, value, &schema, 0) {
         return false;
     }
     if !valid_timestamp(value["timestamp"].as_str().unwrap_or("")) {
         return false;
     }
-    let schemas: Value = serde_json::from_str(include_str!("schemas/payloads.schema.json"))
+    let schemas: Value = serde_json::from_str(include_str!("contracts/payloads.schema.json"))
         .expect("bundled payload schemas");
     if let Some(schema) = schemas["definitions"].get(value["type"].as_str().unwrap_or("")) {
         return validate(schema, &value["data"], schema, 0);
@@ -191,7 +192,7 @@ fn normalize_fields(mapping: &Value, input: &Value, index: usize) -> Value {
     Value::Object(result)
 }
 pub fn normalize_data(kind: &str, data: &Value, user: &Value, index: usize) -> Value {
-    let mappings: Value = serde_json::from_str(include_str!("schemas/mappings.schema.json"))
+    let mappings: Value = serde_json::from_str(include_str!("contracts/mappings.schema.json"))
         .expect("bundled mapping");
     let Some(mapping) = mappings["definitions"].get(kind) else {
         return data.clone();
@@ -205,7 +206,7 @@ mod tests {
     use super::*;
     #[test]
     fn golden_fixture() {
-        let e: Value = serde_json::from_str(include_str!("fixtures/custom.alert.json")).unwrap();
+        let e: Value = serde_json::from_str(include_str!("contracts/custom.alert.json")).unwrap();
         assert!(valid_event(&e));
         let mut bad = e.clone();
         bad["version"] = serde_json::json!(2);
@@ -217,7 +218,7 @@ mod tests {
     #[test]
     fn conformance() {
         let fixtures: Value =
-            serde_json::from_str(include_str!("fixtures/conformance.json")).unwrap();
+            serde_json::from_str(include_str!("contracts/conformance.json")).unwrap();
         for case in fixtures.as_array().unwrap() {
             assert_eq!(
                 valid_event(&case["event"]),
