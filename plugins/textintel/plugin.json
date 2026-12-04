@@ -128,7 +128,7 @@
           "type": "boolean",
           "default": true,
           "description": {
-            "default": "Expose normalized/nfc/nfkc/casefolded views.",
+            "default": "normalized/nfc/nfkc/casefolded views for downstream matching.",
             "i18key": "textintel.settings.unicodeNormalization.hint"
           },
           "title": {
@@ -140,7 +140,7 @@
           "type": "boolean",
           "default": true,
           "description": {
-            "default": "Detect language with confidence evidence.",
+            "default": "Language of each message with calibrated confidence.",
             "i18key": "textintel.settings.languageDetection.hint"
           },
           "title": {
@@ -152,7 +152,7 @@
           "type": "boolean",
           "default": true,
           "description": {
-            "default": "Expose rebus decoding candidates.",
+            "default": "Rebus-decoded candidates for obfuscated slurs and spellings.",
             "i18key": "textintel.settings.rebus.hint"
           },
           "title": {
@@ -164,7 +164,7 @@
           "type": "boolean",
           "default": true,
           "description": {
-            "default": "Expose obfuscation evidence (leet, repetition, confusables).",
+            "default": "Leet, repetition and confusable characters, per message.",
             "i18key": "textintel.settings.obfuscation.hint"
           },
           "title": {
@@ -176,7 +176,7 @@
           "type": "boolean",
           "default": true,
           "description": {
-            "default": "Expose calibrated spam evidence. Thresholds and actions belong to host decision rules.",
+            "default": "Calibrated spam score; thresholds and actions belong to host decision rules.",
             "i18key": "textintel.settings.spam.hint"
           },
           "title": {
@@ -188,7 +188,7 @@
           "type": "boolean",
           "default": true,
           "description": {
-            "default": "Expose phonetic/IPA evidence for nicknames.",
+            "default": "Phonetic/IPA form used for nickname pronunciation.",
             "i18key": "textintel.settings.phonetic.hint"
           },
           "title": {
@@ -200,7 +200,7 @@
           "type": "boolean",
           "default": true,
           "description": {
-            "default": "Resolve spoken TTS candidates with confidence.",
+            "default": "Spoken candidates with confidence, consumed by the TTS pipeline.",
             "i18key": "textintel.settings.ttsCandidate.hint"
           },
           "title": {
@@ -475,19 +475,19 @@
       "textintel.settings.analyzeUsernames.title": "Analizar usuarios",
       "textintel.settings.analyzeUsernames.hint": "También analiza los handles estables (solo lenguaje/composición, nunca hablados).",
       "textintel.settings.unicodeNormalization.title": "Normalización unicode",
-      "textintel.settings.unicodeNormalization.hint": "Expone las vistas normalizadas/nfc/nfkc/casefolded.",
+      "textintel.settings.unicodeNormalization.hint": "Vistas normalized/nfc/nfkc/casefolded para las reglas.",
       "textintel.settings.languageDetection.title": "Detección de idioma",
-      "textintel.settings.languageDetection.hint": "Detecta el idioma con evidencia de confianza.",
+      "textintel.settings.languageDetection.hint": "Idioma de cada mensaje con confianza calibrada.",
       "textintel.settings.rebus.title": "Decodificación rebus",
-      "textintel.settings.rebus.hint": "Expone candidatos de decodificación rebus.",
+      "textintel.settings.rebus.hint": "Candidatos decodificados de insultos y deletreos ofuscados.",
       "textintel.settings.obfuscation.title": "Evidencia de ofuscación",
-      "textintel.settings.obfuscation.hint": "Expone evidencia de ofuscación (leet, repetición, confusables).",
+      "textintel.settings.obfuscation.hint": "Leet, repeticiones y caracteres confusos, por mensaje.",
       "textintel.settings.spam.title": "Evidencia de spam",
-      "textintel.settings.spam.hint": "Expone evidencia calibrada de spam. Los umbrales y acciones pertenecen a las reglas de decisión.",
+      "textintel.settings.spam.hint": "Puntuación calibrada; los umbrales y acciones son de las reglas del host.",
       "textintel.settings.phonetic.title": "Evidencia fonética",
-      "textintel.settings.phonetic.hint": "Expone evidencia fonética/IPA para los apodos.",
+      "textintel.settings.phonetic.hint": "Forma fonética/IPA usada para pronunciar apodos.",
       "textintel.settings.ttsCandidate.title": "Candidatos TTS",
-      "textintel.settings.ttsCandidate.hint": "Resuelve candidatos hablados para TTS con confianza.",
+      "textintel.settings.ttsCandidate.hint": "Candidatos hablados con confianza que consume el pipeline TTS.",
       "textintel.settings.engineMode.title": "Modo del motor",
       "textintel.settings.engineMode.hint": "Preset del motor textintel (solo offline). Lite es el default: el modo default es mucho más lento con entradas largas.",
       "textintel.settings.minimumTtsConfidence.title": "Confianza mínima TTS",
