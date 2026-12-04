@@ -147,22 +147,50 @@
         "enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Classify chat comments and publish moderation evidence."
+          "description": {
+            "default": "Classify chat comments and publish moderation evidence.",
+            "i18key": "moderation.settings.enabled.hint"
+          },
+          "title": {
+            "default": "Enabled",
+            "i18key": "moderation.settings.enabled.title"
+          }
         },
         "maxInputChars": {
           "type": "number",
           "default": 220,
-          "description": "Comments are truncated to this many characters before classification."
+          "description": {
+            "default": "Comments are truncated to this many characters before classification.",
+            "i18key": "moderation.settings.maxInputChars.hint"
+          },
+          "title": {
+            "default": "Maximum input characters",
+            "i18key": "moderation.settings.maxInputChars.title"
+          }
         },
         "useTextintel": {
           "type": "boolean",
           "default": true,
-          "description": "Normalize and decode obfuscated text with textintel before classification."
+          "description": {
+            "default": "Normalize and decode obfuscated text with textintel before classification.",
+            "i18key": "moderation.settings.useTextintel.hint"
+          },
+          "title": {
+            "default": "Use Text Intelligence",
+            "i18key": "moderation.settings.useTextintel.title"
+          }
         },
         "decodeConfidence": {
           "type": "number",
           "default": 0.55,
-          "description": "Minimum confidence for a rebus decode to replace the raw classifier input (0-1)."
+          "description": {
+            "default": "Minimum confidence for a rebus decode to replace the raw classifier input (0-1).",
+            "i18key": "moderation.settings.decodeConfidence.hint"
+          },
+          "title": {
+            "default": "Decode confidence",
+            "i18key": "moderation.settings.decodeConfidence.title"
+          }
         },
         "highSeverityAction": {
           "type": "string",
@@ -172,7 +200,14 @@
             "tts",
             "feed-tts"
           ],
-          "description": "Suppression proposed for high severity verdicts."
+          "description": {
+            "default": "Suppression proposed for high severity verdicts.",
+            "i18key": "moderation.settings.highSeverityAction.hint"
+          },
+          "title": {
+            "default": "High severity suppression",
+            "i18key": "moderation.settings.highSeverityAction.title"
+          }
         },
         "mediumSeverityAction": {
           "type": "string",
@@ -182,21 +217,110 @@
             "tts",
             "feed-tts"
           ],
-          "description": "Suppression proposed for medium severity verdicts."
+          "description": {
+            "default": "Suppression proposed for medium severity verdicts.",
+            "i18key": "moderation.settings.mediumSeverityAction.hint"
+          },
+          "title": {
+            "default": "Medium severity suppression",
+            "i18key": "moderation.settings.mediumSeverityAction.title"
+          }
         }
       }
     },
     "uiHints": {
+      "groups": [
+        {
+          "id": "decisions",
+          "label": {
+            "default": "Suppression decisions",
+            "i18key": "moderation.settings.groups.decisions"
+          },
+          "hint": {
+            "default": "Where each severity level disappears from.",
+            "i18key": "moderation.settings.groups.decisions.hint"
+          },
+          "fields": [
+            "highSeverityAction",
+            "mediumSeverityAction"
+          ]
+        },
+        {
+          "id": "tuning",
+          "label": {
+            "default": "Classifier tuning",
+            "i18key": "moderation.settings.groups.tuning"
+          },
+          "advanced": true,
+          "fields": [
+            "useTextintel",
+            "decodeConfidence",
+            "maxInputChars"
+          ]
+        }
+      ],
+      "fields": {
+        "highSeverityAction": {
+          "options": [
+            {
+              "value": "none",
+              "label": {
+                "default": "No suppression",
+                "i18key": "moderation.settings.options.none"
+              }
+            },
+            {
+              "value": "tts",
+              "label": {
+                "default": "Hidden from TTS",
+                "i18key": "moderation.settings.options.tts"
+              }
+            },
+            {
+              "value": "feed-tts",
+              "label": {
+                "default": "Hidden from feed and TTS",
+                "i18key": "moderation.settings.options.feed-tts"
+              }
+            }
+          ]
+        },
+        "mediumSeverityAction": {
+          "options": [
+            {
+              "value": "none",
+              "label": {
+                "default": "No suppression",
+                "i18key": "moderation.settings.options.none"
+              }
+            },
+            {
+              "value": "tts",
+              "label": {
+                "default": "Hidden from TTS",
+                "i18key": "moderation.settings.options.tts"
+              }
+            },
+            {
+              "value": "feed-tts",
+              "label": {
+                "default": "Hidden from feed and TTS",
+                "i18key": "moderation.settings.options.feed-tts"
+              }
+            }
+          ]
+        }
+      },
       "presets": [
         {
           "id": "lenient",
           "label": {
             "default": "Lenient",
-            "es": "Permisiva"
+            "i18key": "moderation.settings.presets.lenient"
           },
           "hint": {
             "default": "Only high-severity verdicts are suppressed.",
-            "es": "Solo se suprimen los veredictos de severidad alta."
+            "i18key": "moderation.settings.presets.lenient.hint"
           },
           "values": {
             "highSeverityAction": "feed-tts",
@@ -207,11 +331,11 @@
           "id": "balanced",
           "label": {
             "default": "Balanced",
-            "es": "Equilibrada"
+            "i18key": "moderation.settings.presets.balanced"
           },
           "hint": {
             "default": "High severity leaves feed and TTS; medium severity stays out of TTS.",
-            "es": "Severidad alta fuera de feed y TTS; media fuera del TTS."
+            "i18key": "moderation.settings.presets.balanced.hint"
           },
           "values": {
             "highSeverityAction": "feed-tts",
@@ -222,11 +346,11 @@
           "id": "strict",
           "label": {
             "default": "Strict",
-            "es": "Estricta"
+            "i18key": "moderation.settings.presets.strict"
           },
           "hint": {
             "default": "Medium and high severity are both suppressed everywhere.",
-            "es": "Severidad media y alta suprimidas en todas partes."
+            "i18key": "moderation.settings.presets.strict.hint"
           },
           "values": {
             "highSeverityAction": "feed-tts",
@@ -243,5 +367,137 @@
         "event.intel.providers.moderation."
       ]
     }
-  ]
+  ],
+  "translations": {
+    "es": {
+      "moderation.settings.enabled.title": "Activada",
+      "moderation.settings.enabled.hint": "Clasifica los comentarios del chat y publica evidencia de moderación.",
+      "moderation.settings.highSeverityAction.title": "Supresión de severidad alta",
+      "moderation.settings.highSeverityAction.hint": "Dónde se ocultan los veredictos de severidad alta.",
+      "moderation.settings.mediumSeverityAction.title": "Supresión de severidad media",
+      "moderation.settings.mediumSeverityAction.hint": "Dónde se ocultan los veredictos de severidad media.",
+      "moderation.settings.useTextintel.title": "Usar Text Intelligence",
+      "moderation.settings.useTextintel.hint": "Normaliza y decodifica texto ofuscado con textintel antes de clasificar.",
+      "moderation.settings.decodeConfidence.title": "Confianza de decodificación",
+      "moderation.settings.decodeConfidence.hint": "Confianza mínima del decodificado rebus para reemplazar la entrada cruda del clasificador (0-1).",
+      "moderation.settings.maxInputChars.title": "Máximo de caracteres",
+      "moderation.settings.maxInputChars.hint": "Los comentarios se truncan a este número de caracteres antes de clasificar.",
+      "moderation.settings.groups.decisions": "Decisiones de supresión",
+      "moderation.settings.groups.decisions.hint": "Dónde desaparece cada nivel de severidad.",
+      "moderation.settings.groups.tuning": "Ajuste del clasificador",
+      "moderation.settings.presets.lenient": "Permisiva",
+      "moderation.settings.presets.lenient.hint": "Solo se suprimen los veredictos de severidad alta.",
+      "moderation.settings.presets.balanced": "Equilibrada",
+      "moderation.settings.presets.balanced.hint": "Severidad alta fuera de feed y TTS; media fuera del TTS.",
+      "moderation.settings.presets.strict": "Estricta",
+      "moderation.settings.presets.strict.hint": "Severidad media y alta suprimidas en todas partes.",
+      "moderation.settings.options.none": "Sin supresión",
+      "moderation.settings.options.tts": "Oculto del TTS",
+      "moderation.settings.options.feed-tts": "Oculto del feed y TTS"
+    },
+    "fr": {
+      "moderation.settings.enabled.title": "Activée",
+      "moderation.settings.enabled.hint": "Classe les commentaires du chat et publie les preuves de modération.",
+      "moderation.settings.highSeverityAction.title": "Suppression de sévérité haute",
+      "moderation.settings.highSeverityAction.hint": "Où les verdicts de sévérité haute sont masqués.",
+      "moderation.settings.mediumSeverityAction.title": "Suppression de sévérité moyenne",
+      "moderation.settings.mediumSeverityAction.hint": "Où les verdicts de sévérité moyenne sont masqués.",
+      "moderation.settings.useTextintel.title": "Utiliser Text Intelligence",
+      "moderation.settings.useTextintel.hint": "Normalise et décode le texte obfusqué avec textintel avant classification.",
+      "moderation.settings.decodeConfidence.title": "Confiance de décodage",
+      "moderation.settings.decodeConfidence.hint": "Confiance minimale du décodage rebus pour remplacer le texte brut du classifieur (0-1).",
+      "moderation.settings.maxInputChars.title": "Caractères maximum",
+      "moderation.settings.maxInputChars.hint": "Les commentaires sont tronqués à ce nombre de caractères avant classification.",
+      "moderation.settings.groups.decisions": "Décisions de suppression",
+      "moderation.settings.groups.decisions.hint": "Où disparaît chaque niveau de sévérité.",
+      "moderation.settings.groups.tuning": "Réglage du classifieur",
+      "moderation.settings.presets.lenient": "Permissive",
+      "moderation.settings.presets.lenient.hint": "Seuls les verdicts de sévérité haute sont supprimés.",
+      "moderation.settings.presets.balanced": "Équilibrée",
+      "moderation.settings.presets.balanced.hint": "Sévérité haute hors du feed et du TTS ; moyenne hors du TTS.",
+      "moderation.settings.presets.strict": "Stricte",
+      "moderation.settings.presets.strict.hint": "Sévérité moyenne et haute supprimées partout.",
+      "moderation.settings.options.none": "Aucune suppression",
+      "moderation.settings.options.tts": "Masqué du TTS",
+      "moderation.settings.options.feed-tts": "Masqué du feed et du TTS"
+    },
+    "pt": {
+      "moderation.settings.enabled.title": "Ativada",
+      "moderation.settings.enabled.hint": "Classifica os comentários do chat e publica evidência de moderação.",
+      "moderation.settings.highSeverityAction.title": "Supressão de severidade alta",
+      "moderation.settings.highSeverityAction.hint": "Onde os veredictos de severidade alta são ocultados.",
+      "moderation.settings.mediumSeverityAction.title": "Supressão de severidade média",
+      "moderation.settings.mediumSeverityAction.hint": "Onde os veredictos de severidade média são ocultados.",
+      "moderation.settings.useTextintel.title": "Usar Text Intelligence",
+      "moderation.settings.useTextintel.hint": "Normaliza e decodifica texto ofuscado com textintel antes de classificar.",
+      "moderation.settings.decodeConfidence.title": "Confiança de decodificação",
+      "moderation.settings.decodeConfidence.hint": "Confiança mínima da decodificação rebus para substituir a entrada bruta do classificador (0-1).",
+      "moderation.settings.maxInputChars.title": "Máximo de caracteres",
+      "moderation.settings.maxInputChars.hint": "Os comentários são truncados neste número de caracteres antes de classificar.",
+      "moderation.settings.groups.decisions": "Decisões de supressão",
+      "moderation.settings.groups.decisions.hint": "Onde cada nível de severidade desaparece.",
+      "moderation.settings.groups.tuning": "Ajuste do classificador",
+      "moderation.settings.presets.lenient": "Permissiva",
+      "moderation.settings.presets.lenient.hint": "Apenas veredictos de severidade alta são suprimidos.",
+      "moderation.settings.presets.balanced": "Equilibrada",
+      "moderation.settings.presets.balanced.hint": "Severidade alta fora do feed e do TTS; média fora do TTS.",
+      "moderation.settings.presets.strict": "Estrita",
+      "moderation.settings.presets.strict.hint": "Severidade média e alta suprimidas em todo lugar.",
+      "moderation.settings.options.none": "Sem supressão",
+      "moderation.settings.options.tts": "Oculto do TTS",
+      "moderation.settings.options.feed-tts": "Oculto do feed e do TTS"
+    },
+    "ja": {
+      "moderation.settings.enabled.title": "有効",
+      "moderation.settings.enabled.hint": "チャットコメントを分類し、モデレーションの証抠を公開します。",
+      "moderation.settings.highSeverityAction.title": "高深刻度の抑制",
+      "moderation.settings.highSeverityAction.hint": "高深刻度の判定が隠される場所。",
+      "moderation.settings.mediumSeverityAction.title": "中深刻度の抑制",
+      "moderation.settings.mediumSeverityAction.hint": "中深刻度の判定が隠される場所。",
+      "moderation.settings.useTextintel.title": "Text Intelligence を使う",
+      "moderation.settings.useTextintel.hint": "textintel でおかされたテキストを正規化・デコードしてから分類します。",
+      "moderation.settings.decodeConfidence.title": "デコード信頼度",
+      "moderation.settings.decodeConfidence.hint": "rebus デコードが分類入力を置き換えるのに必要な最小信頼度 (0-1)。",
+      "moderation.settings.maxInputChars.title": "最大文字数",
+      "moderation.settings.maxInputChars.hint": "コメントは分類前にこの文字数に切り詰められます。",
+      "moderation.settings.groups.decisions": "抑制の決定",
+      "moderation.settings.groups.decisions.hint": "各深刻度レベルがどこで消えるか。",
+      "moderation.settings.groups.tuning": "分類器の調整",
+      "moderation.settings.presets.lenient": "寛容",
+      "moderation.settings.presets.lenient.hint": "高深刻度の判定だけが抑制されます。",
+      "moderation.settings.presets.balanced": "バランス",
+      "moderation.settings.presets.balanced.hint": "高深刻度はフィードとTTSから除外、中深刻度はTTSから除外。",
+      "moderation.settings.presets.strict": "厳格",
+      "moderation.settings.presets.strict.hint": "中・高深刻度はどこでも抑制されます。",
+      "moderation.settings.options.none": "抑制なし",
+      "moderation.settings.options.tts": "TTSから非表示",
+      "moderation.settings.options.feed-tts": "フィードとTTSから非表示"
+    },
+    "zh": {
+      "moderation.settings.enabled.title": "已启用",
+      "moderation.settings.enabled.hint": "对聊天评论进行分类并发布审核证据。",
+      "moderation.settings.highSeverityAction.title": "高严重度抑制",
+      "moderation.settings.highSeverityAction.hint": "高严重度判定隐藏的位置。",
+      "moderation.settings.mediumSeverityAction.title": "中严重度抑制",
+      "moderation.settings.mediumSeverityAction.hint": "中严重度判定隐藏的位置。",
+      "moderation.settings.useTextintel.title": "使用 Text Intelligence",
+      "moderation.settings.useTextintel.hint": "分类前用 textintel 规范化并解码混淆文本。",
+      "moderation.settings.decodeConfidence.title": "解码置信度",
+      "moderation.settings.decodeConfidence.hint": "rebus 解码替换分类器原始输入所需的最小置信度 (0-1)。",
+      "moderation.settings.maxInputChars.title": "最大字符数",
+      "moderation.settings.maxInputChars.hint": "评论在分类前会被截断到此字符数。",
+      "moderation.settings.groups.decisions": "抑制决策",
+      "moderation.settings.groups.decisions.hint": "各严重级别在哪里消失。",
+      "moderation.settings.groups.tuning": "分类器调优",
+      "moderation.settings.presets.lenient": "宽松",
+      "moderation.settings.presets.lenient.hint": "仅抑制高严重度判定。",
+      "moderation.settings.presets.balanced": "均衡",
+      "moderation.settings.presets.balanced.hint": "高严重度离开 feed 和 TTS；中严重度离开 TTS。",
+      "moderation.settings.presets.strict": "严格",
+      "moderation.settings.presets.strict.hint": "中、高严重度在所有地方都被抑制。",
+      "moderation.settings.options.none": "不抑制",
+      "moderation.settings.options.tts": "对 TTS 隐藏",
+      "moderation.settings.options.feed-tts": "对 feed 和 TTS 隐藏"
+    }
+  }
 }
