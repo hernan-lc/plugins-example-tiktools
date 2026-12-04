@@ -961,7 +961,8 @@
       "fields": [],
       "requiredCapabilities": [
         "tts"
-      ]
+      ],
+      "hidden": true
     },
     {
       "id": "tts.reference-delete",
