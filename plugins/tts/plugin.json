@@ -250,7 +250,14 @@
           "hint": {
             "default": "Legacy fallback for bare voice values without a provider prefix. The voice picker already carries the provider."
           },
-          "advanced": true
+          "advanced": true,
+          "showIf": {
+            "key": "voice",
+            "lacksPrefix": [
+              "supertonic:",
+              "reverb:"
+            ]
+          }
         },
         {
           "key": "text",
@@ -360,7 +367,13 @@
           "hint": {
             "default": "Optional explicit reverb-tts voice reference override. The voice picker already embeds the reference; this only wins when both are set."
           },
-          "advanced": true
+          "advanced": true,
+          "showIf": {
+            "key": "voice",
+            "hasPrefix": [
+              "reverb:"
+            ]
+          }
         },
         {
           "key": "seed",
