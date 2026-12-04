@@ -1725,12 +1725,8 @@ fn render_string(source: &str, event: &Value) -> String {
             output.push_str(&rest[start..]);
             return output;
         };
-        if let Some(value) = read_event_path(event, expression[..end].trim()) {
-            match value {
-                Value::Null => {}
-                Value::String(text) => output.push_str(text),
-                other => output.push_str(&other.to_string()),
-            }
+        if let Some(text) = resolve_expression(event, expression[..end].trim()) {
+            output.push_str(&text);
         }
         rest = &expression[end + 2..];
     }
@@ -1741,6 +1737,78 @@ fn render_string(source: &str, event: &Value) -> String {
     }
     output.truncate(end);
     output
+}
+
+/// Resolves one template expression with `||` fallback chaining:
+/// `{{ intel.comment.language.top || 'es' }}` tries each path in order and
+/// uses the first value that exists and is neither null nor an empty string;
+/// a quoted segment is a literal default. Detection data is optional (no
+/// processor may be installed), so chat automations always need the literal
+/// tail instead of hoping one provider ran.
+fn resolve_expression(event: &Value, expression: &str) -> Option<String> {
+    for segment in split_fallbacks(expression) {
+        let segment = segment.trim();
+        if segment.is_empty() {
+            continue;
+        }
+        if let Some(literal) = unquote_literal(segment) {
+            if !literal.is_empty() {
+                return Some(literal.to_owned());
+            }
+            continue;
+        }
+        if let Some(value) = read_event_path(event, segment) {
+            match value {
+                Value::Null => {}
+                Value::String(text) => {
+                    if !text.is_empty() {
+                        return Some(text.clone());
+                    }
+                }
+                other => return Some(other.to_string()),
+            }
+        }
+    }
+    None
+}
+
+/// Splits an expression on top-level `||` separators. Pipes inside quoted
+/// literals stay literal text.
+fn split_fallbacks(expression: &str) -> Vec<&str> {
+    let mut segments = Vec::new();
+    let mut quote: Option<u8> = None;
+    let mut start = 0;
+    let bytes = expression.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if let Some(active) = quote {
+            if byte == active {
+                quote = None;
+            }
+        } else if byte == b'\'' || byte == b'"' {
+            quote = Some(byte);
+        } else if byte == b'|' && bytes.get(index + 1) == Some(&b'|') {
+            segments.push(&expression[start..index]);
+            index += 2;
+            start = index;
+            continue;
+        }
+        index += 1;
+    }
+    segments.push(&expression[start..]);
+    segments
+}
+
+fn unquote_literal(segment: &str) -> Option<&str> {
+    let bytes = segment.as_bytes();
+    if bytes.len() >= 2 {
+        let first = bytes[0];
+        if (first == b'\'' || first == b'"') && bytes[bytes.len() - 1] == first {
+            return Some(&segment[1..segment.len() - 1]);
+        }
+    }
+    None
 }
 
 fn read_event_path<'a>(event: &'a Value, path: &str) -> Option<&'a Value> {
@@ -1999,6 +2067,50 @@ mod tests {
         );
         assert_eq!(value["text"], "!voice hola");
         assert_eq!(value["voice"], "F1");
+    }
+
+    #[test]
+    fn template_fallback_uses_the_first_resolved_path() {
+        let event = json!({"intel":{"comment":{"language":{"top":"pt"}}}});
+        assert_eq!(
+            resolve_expression(&event, "intel.comment.language.top || 'es'"),
+            Some("pt".to_owned())
+        );
+    }
+
+    #[test]
+    fn template_fallback_chain_covers_language_detection_absent() {
+        // No processor installed: the intel namespace is missing entirely and
+        // the literal default keeps the action speaking in a known language.
+        let event = json!({"data":{"comment":"hola"}});
+        assert_eq!(
+            resolve_expression(&event, "intel.comment.language.top || 'es'"),
+            Some("es".to_owned())
+        );
+    }
+
+    #[test]
+    fn template_fallback_skips_empty_strings_and_nulls() {
+        let event = json!({"intel":{"comment":{"language":{"top":""}}},"data":{"nick":null}});
+        assert_eq!(
+            resolve_expression(&event, "data.nick || intel.comment.language.top || 'en'"),
+            Some("en".to_owned())
+        );
+    }
+
+    #[test]
+    fn template_fallback_keeps_pipes_inside_literals() {
+        let event = json!({"data":{}});
+        assert_eq!(
+            resolve_expression(&event, "data.missing || 'a||b'"),
+            Some("a||b".to_owned())
+        );
+    }
+
+    #[test]
+    fn template_fallback_without_matches_renders_empty() {
+        let event = json!({"data":{}});
+        assert_eq!(resolve_expression(&event, "data.missing"), None);
     }
 
     #[test]
