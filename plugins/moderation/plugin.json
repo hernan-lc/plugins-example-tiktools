@@ -325,7 +325,8 @@
           "values": {
             "highSeverityAction": "feed-tts",
             "mediumSeverityAction": "none"
-          }
+          },
+          "tone": "success"
         },
         {
           "id": "balanced",
@@ -340,7 +341,8 @@
           "values": {
             "highSeverityAction": "feed-tts",
             "mediumSeverityAction": "tts"
-          }
+          },
+          "tone": "accent"
         },
         {
           "id": "strict",
@@ -355,7 +357,8 @@
           "values": {
             "highSeverityAction": "feed-tts",
             "mediumSeverityAction": "feed-tts"
-          }
+          },
+          "tone": "danger"
         }
       ]
     }
