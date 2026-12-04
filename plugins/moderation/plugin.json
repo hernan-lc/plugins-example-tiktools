@@ -14,11 +14,24 @@
   "entry": "tiktools-moderation",
   "protocolVersion": 1,
   "trust": "trusted",
-  "categories": ["ai", "chat"],
-  "tags": ["moderation", "chat", "local", "cli", "neural"],
+  "categories": [
+    "ai",
+    "chat"
+  ],
+  "tags": [
+    "moderation",
+    "chat",
+    "local",
+    "cli",
+    "neural"
+  ],
   "icon": "shield",
   "repository": "https://github.com/nglmercer/plugins-example-tiktools",
-  "capabilities": ["events.enrich", "events.decide", "ui.progress"],
+  "capabilities": [
+    "events.enrich",
+    "events.decide",
+    "ui.progress"
+  ],
   "cliCommands": [
     {
       "id": "prepare",
@@ -45,7 +58,9 @@
       "description": {
         "default": "Classify each chat comment into low, medium or high moderation severity with the local decision model."
       },
-      "eventTypes": ["tiktok.chat"],
+      "eventTypes": [
+        "tiktok.chat"
+      ],
       "stage": "evidence",
       "timeoutMs": 900,
       "failureMode": "pass-through",
@@ -64,7 +79,9 @@
       "description": {
         "default": "Proposes feed and TTS suppression for severe moderation verdicts, configurable per severity level."
       },
-      "eventTypes": ["tiktok.chat"],
+      "eventTypes": [
+        "tiktok.chat"
+      ],
       "stage": "decision",
       "timeoutMs": 50,
       "failureMode": "pass-through"
@@ -150,22 +167,81 @@
         "highSeverityAction": {
           "type": "string",
           "default": "feed-tts",
-          "enum": ["none", "tts", "feed-tts"],
+          "enum": [
+            "none",
+            "tts",
+            "feed-tts"
+          ],
           "description": "Suppression proposed for high severity verdicts."
         },
         "mediumSeverityAction": {
           "type": "string",
           "default": "none",
-          "enum": ["none", "tts", "feed-tts"],
+          "enum": [
+            "none",
+            "tts",
+            "feed-tts"
+          ],
           "description": "Suppression proposed for medium severity verdicts."
         }
       }
+    },
+    "uiHints": {
+      "presets": [
+        {
+          "id": "lenient",
+          "label": {
+            "default": "Lenient",
+            "es": "Permisiva"
+          },
+          "hint": {
+            "default": "Only high-severity verdicts are suppressed.",
+            "es": "Solo se suprimen los veredictos de severidad alta."
+          },
+          "values": {
+            "highSeverityAction": "feed-tts",
+            "mediumSeverityAction": "none"
+          }
+        },
+        {
+          "id": "balanced",
+          "label": {
+            "default": "Balanced",
+            "es": "Equilibrada"
+          },
+          "hint": {
+            "default": "High severity leaves feed and TTS; medium severity stays out of TTS.",
+            "es": "Severidad alta fuera de feed y TTS; media fuera del TTS."
+          },
+          "values": {
+            "highSeverityAction": "feed-tts",
+            "mediumSeverityAction": "tts"
+          }
+        },
+        {
+          "id": "strict",
+          "label": {
+            "default": "Strict",
+            "es": "Estricta"
+          },
+          "hint": {
+            "default": "Medium and high severity are both suppressed everywhere.",
+            "es": "Severidad media y alta suprimidas en todas partes."
+          },
+          "values": {
+            "highSeverityAction": "feed-tts",
+            "mediumSeverityAction": "feed-tts"
+          }
+        }
+      ]
     }
   },
   "autocomplete": [
     {
       "id": "moderation-evidence",
-      "prefixes": ["event.intel.providers.moderation."]
+      "prefixes": [
+        "event.intel.providers.moderation."
+      ]
     }
   ]
 }
