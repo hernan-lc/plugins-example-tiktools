@@ -326,7 +326,8 @@
             "highSeverityAction": "feed-tts",
             "mediumSeverityAction": "none"
           },
-          "tone": "success"
+          "tone": "success",
+          "icon": "check"
         },
         {
           "id": "balanced",
@@ -342,7 +343,8 @@
             "highSeverityAction": "feed-tts",
             "mediumSeverityAction": "tts"
           },
-          "tone": "accent"
+          "tone": "accent",
+          "icon": "shield"
         },
         {
           "id": "strict",
@@ -358,7 +360,8 @@
             "highSeverityAction": "feed-tts",
             "mediumSeverityAction": "feed-tts"
           },
-          "tone": "danger"
+          "tone": "danger",
+          "icon": "warn"
         }
       ]
     }
