@@ -365,7 +365,8 @@
             "phonetic",
             "spam",
             "ttsCandidate"
-          ]
+          ],
+          "advanced": true
         },
         {
           "id": "repetition",
