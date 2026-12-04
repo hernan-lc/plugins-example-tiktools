@@ -234,7 +234,7 @@
           "id": "decisions",
           "label": {
             "default": "Suppression decisions",
-            "i18key": "moderation.settings.groups.decisions"
+            "i18key": "moderation.settings.groups.decisions.label"
           },
           "hint": {
             "default": "Where each severity level disappears from.",
@@ -249,7 +249,7 @@
           "id": "tuning",
           "label": {
             "default": "Classifier tuning",
-            "i18key": "moderation.settings.groups.tuning"
+            "i18key": "moderation.settings.groups.tuning.label"
           },
           "advanced": true,
           "fields": [
@@ -316,7 +316,7 @@
           "id": "lenient",
           "label": {
             "default": "Lenient",
-            "i18key": "moderation.settings.presets.lenient"
+            "i18key": "moderation.settings.presets.lenient.label"
           },
           "hint": {
             "default": "Only high-severity verdicts are suppressed.",
@@ -331,7 +331,7 @@
           "id": "balanced",
           "label": {
             "default": "Balanced",
-            "i18key": "moderation.settings.presets.balanced"
+            "i18key": "moderation.settings.presets.balanced.label"
           },
           "hint": {
             "default": "High severity leaves feed and TTS; medium severity stays out of TTS.",
@@ -346,7 +346,7 @@
           "id": "strict",
           "label": {
             "default": "Strict",
-            "i18key": "moderation.settings.presets.strict"
+            "i18key": "moderation.settings.presets.strict.label"
           },
           "hint": {
             "default": "Medium and high severity are both suppressed everywhere.",
@@ -382,14 +382,14 @@
       "moderation.settings.decodeConfidence.hint": "Confianza mínima del decodificado rebus para reemplazar la entrada cruda del clasificador (0-1).",
       "moderation.settings.maxInputChars.title": "Máximo de caracteres",
       "moderation.settings.maxInputChars.hint": "Los comentarios se truncan a este número de caracteres antes de clasificar.",
-      "moderation.settings.groups.decisions": "Decisiones de supresión",
+      "moderation.settings.groups.decisions.label": "Decisiones de supresión",
       "moderation.settings.groups.decisions.hint": "Dónde desaparece cada nivel de severidad.",
-      "moderation.settings.groups.tuning": "Ajuste del clasificador",
-      "moderation.settings.presets.lenient": "Permisiva",
+      "moderation.settings.groups.tuning.label": "Ajuste del clasificador",
+      "moderation.settings.presets.lenient.label": "Permisiva",
       "moderation.settings.presets.lenient.hint": "Solo se suprimen los veredictos de severidad alta.",
-      "moderation.settings.presets.balanced": "Equilibrada",
+      "moderation.settings.presets.balanced.label": "Equilibrada",
       "moderation.settings.presets.balanced.hint": "Severidad alta fuera de feed y TTS; media fuera del TTS.",
-      "moderation.settings.presets.strict": "Estricta",
+      "moderation.settings.presets.strict.label": "Estricta",
       "moderation.settings.presets.strict.hint": "Severidad media y alta suprimidas en todas partes.",
       "moderation.settings.options.none": "Sin supresión",
       "moderation.settings.options.tts": "Oculto del TTS",
@@ -408,14 +408,14 @@
       "moderation.settings.decodeConfidence.hint": "Confiance minimale du décodage rebus pour remplacer le texte brut du classifieur (0-1).",
       "moderation.settings.maxInputChars.title": "Caractères maximum",
       "moderation.settings.maxInputChars.hint": "Les commentaires sont tronqués à ce nombre de caractères avant classification.",
-      "moderation.settings.groups.decisions": "Décisions de suppression",
+      "moderation.settings.groups.decisions.label": "Décisions de suppression",
       "moderation.settings.groups.decisions.hint": "Où disparaît chaque niveau de sévérité.",
-      "moderation.settings.groups.tuning": "Réglage du classifieur",
-      "moderation.settings.presets.lenient": "Permissive",
+      "moderation.settings.groups.tuning.label": "Réglage du classifieur",
+      "moderation.settings.presets.lenient.label": "Permissive",
       "moderation.settings.presets.lenient.hint": "Seuls les verdicts de sévérité haute sont supprimés.",
-      "moderation.settings.presets.balanced": "Équilibrée",
+      "moderation.settings.presets.balanced.label": "Équilibrée",
       "moderation.settings.presets.balanced.hint": "Sévérité haute hors du feed et du TTS ; moyenne hors du TTS.",
-      "moderation.settings.presets.strict": "Stricte",
+      "moderation.settings.presets.strict.label": "Stricte",
       "moderation.settings.presets.strict.hint": "Sévérité moyenne et haute supprimées partout.",
       "moderation.settings.options.none": "Aucune suppression",
       "moderation.settings.options.tts": "Masqué du TTS",
@@ -434,14 +434,14 @@
       "moderation.settings.decodeConfidence.hint": "Confiança mínima da decodificação rebus para substituir a entrada bruta do classificador (0-1).",
       "moderation.settings.maxInputChars.title": "Máximo de caracteres",
       "moderation.settings.maxInputChars.hint": "Os comentários são truncados neste número de caracteres antes de classificar.",
-      "moderation.settings.groups.decisions": "Decisões de supressão",
+      "moderation.settings.groups.decisions.label": "Decisões de supressão",
       "moderation.settings.groups.decisions.hint": "Onde cada nível de severidade desaparece.",
-      "moderation.settings.groups.tuning": "Ajuste do classificador",
-      "moderation.settings.presets.lenient": "Permissiva",
+      "moderation.settings.groups.tuning.label": "Ajuste do classificador",
+      "moderation.settings.presets.lenient.label": "Permissiva",
       "moderation.settings.presets.lenient.hint": "Apenas veredictos de severidade alta são suprimidos.",
-      "moderation.settings.presets.balanced": "Equilibrada",
+      "moderation.settings.presets.balanced.label": "Equilibrada",
       "moderation.settings.presets.balanced.hint": "Severidade alta fora do feed e do TTS; média fora do TTS.",
-      "moderation.settings.presets.strict": "Estrita",
+      "moderation.settings.presets.strict.label": "Estrita",
       "moderation.settings.presets.strict.hint": "Severidade média e alta suprimidas em todo lugar.",
       "moderation.settings.options.none": "Sem supressão",
       "moderation.settings.options.tts": "Oculto do TTS",
@@ -460,14 +460,14 @@
       "moderation.settings.decodeConfidence.hint": "rebus デコードが分類入力を置き換えるのに必要な最小信頼度 (0-1)。",
       "moderation.settings.maxInputChars.title": "最大文字数",
       "moderation.settings.maxInputChars.hint": "コメントは分類前にこの文字数に切り詰められます。",
-      "moderation.settings.groups.decisions": "抑制の決定",
+      "moderation.settings.groups.decisions.label": "抑制の決定",
       "moderation.settings.groups.decisions.hint": "各深刻度レベルがどこで消えるか。",
-      "moderation.settings.groups.tuning": "分類器の調整",
-      "moderation.settings.presets.lenient": "寛容",
+      "moderation.settings.groups.tuning.label": "分類器の調整",
+      "moderation.settings.presets.lenient.label": "寛容",
       "moderation.settings.presets.lenient.hint": "高深刻度の判定だけが抑制されます。",
-      "moderation.settings.presets.balanced": "バランス",
+      "moderation.settings.presets.balanced.label": "バランス",
       "moderation.settings.presets.balanced.hint": "高深刻度はフィードとTTSから除外、中深刻度はTTSから除外。",
-      "moderation.settings.presets.strict": "厳格",
+      "moderation.settings.presets.strict.label": "厳格",
       "moderation.settings.presets.strict.hint": "中・高深刻度はどこでも抑制されます。",
       "moderation.settings.options.none": "抑制なし",
       "moderation.settings.options.tts": "TTSから非表示",
@@ -486,14 +486,14 @@
       "moderation.settings.decodeConfidence.hint": "rebus 解码替换分类器原始输入所需的最小置信度 (0-1)。",
       "moderation.settings.maxInputChars.title": "最大字符数",
       "moderation.settings.maxInputChars.hint": "评论在分类前会被截断到此字符数。",
-      "moderation.settings.groups.decisions": "抑制决策",
+      "moderation.settings.groups.decisions.label": "抑制决策",
       "moderation.settings.groups.decisions.hint": "各严重级别在哪里消失。",
-      "moderation.settings.groups.tuning": "分类器调优",
-      "moderation.settings.presets.lenient": "宽松",
+      "moderation.settings.groups.tuning.label": "分类器调优",
+      "moderation.settings.presets.lenient.label": "宽松",
       "moderation.settings.presets.lenient.hint": "仅抑制高严重度判定。",
-      "moderation.settings.presets.balanced": "均衡",
+      "moderation.settings.presets.balanced.label": "均衡",
       "moderation.settings.presets.balanced.hint": "高严重度离开 feed 和 TTS；中严重度离开 TTS。",
-      "moderation.settings.presets.strict": "严格",
+      "moderation.settings.presets.strict.label": "严格",
       "moderation.settings.presets.strict.hint": "中、高严重度在所有地方都被抑制。",
       "moderation.settings.options.none": "不抑制",
       "moderation.settings.options.tts": "对 TTS 隐藏",

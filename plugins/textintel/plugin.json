@@ -335,7 +335,7 @@
           "id": "analysis",
           "label": {
             "default": "Analysis",
-            "i18key": "textintel.settings.groups.analysis"
+            "i18key": "textintel.settings.groups.analysis.label"
           },
           "hint": {
             "default": "Which inputs get analyzed.",
@@ -351,7 +351,7 @@
           "id": "evidence",
           "label": {
             "default": "Evidence",
-            "i18key": "textintel.settings.groups.evidence"
+            "i18key": "textintel.settings.groups.evidence.label"
           },
           "hint": {
             "default": "Which evidence is published on events for automations.",
@@ -371,7 +371,7 @@
           "id": "repetition",
           "label": {
             "default": "Repetition",
-            "i18key": "textintel.settings.groups.repetition"
+            "i18key": "textintel.settings.groups.repetition.label"
           },
           "hint": {
             "default": "Suppression of repeated comments in TTS.",
@@ -387,7 +387,7 @@
           "id": "tuning",
           "label": {
             "default": "Engine tuning",
-            "i18key": "textintel.settings.groups.tuning"
+            "i18key": "textintel.settings.groups.tuning.label"
           },
           "advanced": true,
           "fields": [
@@ -504,13 +504,13 @@
       "textintel.settings.repetitionWindowSeconds.hint": "Cuánto tiempo los comentarios repetidos siguen siendo relevantes.",
       "textintel.settings.repetitionMinCount.title": "Conteo mínimo de repetición",
       "textintel.settings.repetitionMinCount.hint": "Número de avistamientos del mismo comentario normalizado en la ventana antes de contarlo como repetido.",
-      "textintel.settings.groups.analysis": "Análisis",
+      "textintel.settings.groups.analysis.label": "Análisis",
       "textintel.settings.groups.analysis.hint": "Qué entradas se analizan.",
-      "textintel.settings.groups.evidence": "Evidencia",
+      "textintel.settings.groups.evidence.label": "Evidencia",
       "textintel.settings.groups.evidence.hint": "Qué evidencia se publica en los eventos para las automatizaciones.",
-      "textintel.settings.groups.repetition": "Repetición",
+      "textintel.settings.groups.repetition.label": "Repetición",
       "textintel.settings.groups.repetition.hint": "Supresión de comentarios repetidos en el TTS.",
-      "textintel.settings.groups.tuning": "Ajuste del motor",
+      "textintel.settings.groups.tuning.label": "Ajuste del motor",
       "textintel.settings.options.engine.production-local-lite": "Lite local (recomendado)",
       "textintel.settings.options.engine.production-local": "Local completo",
       "textintel.settings.options.emoji.keep": "Conservar",
@@ -556,13 +556,13 @@
       "textintel.settings.repetitionWindowSeconds.hint": "Durée pendant laquelle les commentaires répétés restent pertinents.",
       "textintel.settings.repetitionMinCount.title": "Compte minimal de répétition",
       "textintel.settings.repetitionMinCount.hint": "Nombre d'apparitions du même commentaire normalisé dans la fenêtre avant de le compter répété.",
-      "textintel.settings.groups.analysis": "Analyse",
+      "textintel.settings.groups.analysis.label": "Analyse",
       "textintel.settings.groups.analysis.hint": "Quelles entrées sont analysées.",
-      "textintel.settings.groups.evidence": "Preuves",
+      "textintel.settings.groups.evidence.label": "Preuves",
       "textintel.settings.groups.evidence.hint": "Quelles preuves sont publiées dans les événements pour les automatisations.",
-      "textintel.settings.groups.repetition": "Répétition",
+      "textintel.settings.groups.repetition.label": "Répétition",
       "textintel.settings.groups.repetition.hint": "Suppression des commentaires répétés dans le TTS.",
-      "textintel.settings.groups.tuning": "Réglage du moteur",
+      "textintel.settings.groups.tuning.label": "Réglage du moteur",
       "textintel.settings.options.engine.production-local-lite": "Lite local (recommandé)",
       "textintel.settings.options.engine.production-local": "Local complet",
       "textintel.settings.options.emoji.keep": "Conserver",
@@ -608,13 +608,13 @@
       "textintel.settings.repetitionWindowSeconds.hint": "Quanto tempo os comentários repetidos continuam relevantes.",
       "textintel.settings.repetitionMinCount.title": "Contagem mínima de repetição",
       "textintel.settings.repetitionMinCount.hint": "Número de aparições do mesmo comentário normalizado na janela antes de contar como repetido.",
-      "textintel.settings.groups.analysis": "Análise",
+      "textintel.settings.groups.analysis.label": "Análise",
       "textintel.settings.groups.analysis.hint": "Quais entradas são analisadas.",
-      "textintel.settings.groups.evidence": "Evidências",
+      "textintel.settings.groups.evidence.label": "Evidências",
       "textintel.settings.groups.evidence.hint": "Quais evidências são publicadas nos eventos para as automações.",
-      "textintel.settings.groups.repetition": "Repetição",
+      "textintel.settings.groups.repetition.label": "Repetição",
       "textintel.settings.groups.repetition.hint": "Supressão de comentários repetidos no TTS.",
-      "textintel.settings.groups.tuning": "Ajuste do motor",
+      "textintel.settings.groups.tuning.label": "Ajuste do motor",
       "textintel.settings.options.engine.production-local-lite": "Lite local (recomendado)",
       "textintel.settings.options.engine.production-local": "Local completo",
       "textintel.settings.options.emoji.keep": "Manter",
@@ -660,13 +660,13 @@
       "textintel.settings.repetitionWindowSeconds.hint": "繰り返しコメントが関連であり続ける時間。",
       "textintel.settings.repetitionMinCount.title": "繰り返し最小回数",
       "textintel.settings.repetitionMinCount.hint": "ウィンドウ内で同じ正規化コメントが繰り返しと数えられるまでの出現回数。",
-      "textintel.settings.groups.analysis": "分析",
+      "textintel.settings.groups.analysis.label": "分析",
       "textintel.settings.groups.analysis.hint": "どの入力を分析するか。",
-      "textintel.settings.groups.evidence": "証拠",
+      "textintel.settings.groups.evidence.label": "証拠",
       "textintel.settings.groups.evidence.hint": "自動化のためにイベントへ公開する証拠。",
-      "textintel.settings.groups.repetition": "繰り返し",
+      "textintel.settings.groups.repetition.label": "繰り返し",
       "textintel.settings.groups.repetition.hint": "TTSでの繰り返しコメントの抑制。",
-      "textintel.settings.groups.tuning": "エンジン調整",
+      "textintel.settings.groups.tuning.label": "エンジン調整",
       "textintel.settings.options.engine.production-local-lite": "ローカルLite (推奨)",
       "textintel.settings.options.engine.production-local": "ローカル完全",
       "textintel.settings.options.emoji.keep": "保持",
@@ -712,13 +712,13 @@
       "textintel.settings.repetitionWindowSeconds.hint": "重复评论保持相关的时间。",
       "textintel.settings.repetitionMinCount.title": "重复最小次数",
       "textintel.settings.repetitionMinCount.hint": "窗口内同一规范化评论被计为重复所需的出現次数。",
-      "textintel.settings.groups.analysis": "分析",
+      "textintel.settings.groups.analysis.label": "分析",
       "textintel.settings.groups.analysis.hint": "分析哪些输入。",
-      "textintel.settings.groups.evidence": "证据",
+      "textintel.settings.groups.evidence.label": "证据",
       "textintel.settings.groups.evidence.hint": "为自动化在事件中公开哪些证据。",
-      "textintel.settings.groups.repetition": "重复",
+      "textintel.settings.groups.repetition.label": "重复",
       "textintel.settings.groups.repetition.hint": "TTS 中重复评论的抑制。",
-      "textintel.settings.groups.tuning": "引擎调优",
+      "textintel.settings.groups.tuning.label": "引擎调优",
       "textintel.settings.options.engine.production-local-lite": "本地 Lite（推荐）",
       "textintel.settings.options.engine.production-local": "本地完整",
       "textintel.settings.options.emoji.keep": "保留",
