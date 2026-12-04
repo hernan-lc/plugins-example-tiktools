@@ -181,6 +181,7 @@ impl Plugin for LocalTtsPlugin {
             Some("tts.reference-prepare") => self.reference_prepare(call.config()),
             Some("tts.reference-upload") => self.reference_upload(call.config()),
             Some("tts.reference-list") => self.reference_list(),
+            Some("tts.voice-list") => self.voice_list(),
             Some("tts.reference-delete") => self.reference_delete(call.config()),
             Some("tts.doctor") => self.doctor(),
             Some("tts.quickstart") => self.quickstart(call.config()),
@@ -376,9 +377,34 @@ impl LocalTtsPlugin {
             ));
         }
 
-        let voice = optional_string(config, "voice").unwrap_or_else(|| "F1".to_owned());
+        // Voice values may carry the provider as a prefix (`supertonic:F1`,
+        // `reverb:<reference-id>`) — the shape the unified voice dropdown
+        // produces. A reverb prefix doubles as the voice reference, so the
+        // action needs neither a provider select nor a separate reference
+        // field; bare legacy values fall back to the provider field.
+        let raw_voice = optional_string(config, "voice");
+        let mut config_reference = optional_string(config, "reference");
+        let (prefixed_provider, voice) = match raw_voice.as_deref() {
+            Some(value) if value.starts_with("supertonic:") => (
+                Some("supertonic".to_owned()),
+                value["supertonic:".len()..].to_owned(),
+            ),
+            Some(value) if value.starts_with("reverb:") => {
+                let id = &value["reverb:".len()..];
+                if config_reference.is_none() && !id.is_empty() {
+                    config_reference = Some(id.to_owned());
+                }
+                (Some(reverb::PROVIDER_ID.to_owned()), "clone".to_owned())
+            }
+            Some(value) => (None, value.to_owned()),
+            None => (None, "F1".to_owned()),
+        };
+        let provider = match prefixed_provider {
+            Some(provider) => provider,
+            None => provider_name(config, "supertonic")?,
+        };
+        let voice = voice;
         let configured_language = optional_string(config, "language");
-        let provider = provider_name(config, "supertonic")?;
         let inference_steps = optional_u64(config, "inferenceSteps")
             .unwrap_or(DEFAULT_INFERENCE_STEPS as u64) as usize;
         let volume = optional_f32(config, "volume").unwrap_or(1.0);
@@ -398,7 +424,7 @@ impl LocalTtsPlugin {
             }
         };
 
-        let store_reference = match optional_string(config, "reference") {
+        let store_reference = match config_reference {
             Some(id) => {
                 if provider != reverb::PROVIDER_ID {
                     return Err(PluginError::invalid_request(
@@ -824,6 +850,32 @@ impl LocalTtsPlugin {
                 "references": items,
             })),
         )
+    }
+
+    /// Unified voice catalog for action dropdowns: Supertonic presets plus
+    /// every stored Reverb-TTS reference, with the provider embedded in the
+    /// value prefix (`supertonic:F1`, `reverb:<id>`). Speak parses the
+    /// prefix back out, so one field carries what used to take a provider
+    /// select plus a reference id — and the list always matches what the
+    /// voice bank actually holds.
+    fn voice_list(&mut self) -> PluginResult<ActionResult> {
+        let mut voices = Vec::new();
+        for preset in SUPERTONIC_PRESETS {
+            voices.push(json!({
+                "value": format!("supertonic:{preset}"),
+                "label": format!("{preset} · Supertonic"),
+            }));
+        }
+        let voices_dir = self.data_dir()?.join("references/voices");
+        for reference in references::list_references(&voices_dir) {
+            voices.push(json!({
+                "value": format!("reverb:{}", reference.id),
+                "label": format!("{} · Reverb-TTS", reference.name),
+            }));
+        }
+        Ok(ActionResult::summary(format!("{} voices", voices.len())).result(json!({
+            "voices": voices,
+        })))
     }
 
     fn reference_delete(&mut self, config: &Map<String, Value>) -> PluginResult<ActionResult> {
@@ -1504,6 +1556,10 @@ fn validate_provider(provider: &str) -> PluginResult<()> {
     }
 }
 
+/// Supertonic preset voices. Static because the catalog ships with the
+/// engine and the dropdown must list voices before any model is resident.
+const SUPERTONIC_PRESETS: [&str; 10] = ["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"];
+
 fn provider_name(config: &Map<String, Value>, default: &str) -> PluginResult<String> {
     let provider = optional_string(config, "provider").unwrap_or_else(|| default.to_owned());
     validate_provider(&provider)?;
@@ -1960,7 +2016,56 @@ mod tests {
     fn manifest_is_a_valid_cli_first_process_plugin() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("plugin.json");
         let source = fs::read_to_string(path).unwrap();
-        let manifest = tiktools_plugin_api::manifest::PluginManifest::from_json_str(&source)
+        // `invokeAction` option sources are a host-side extension not yet in
+        // the pinned upstream validator, which requires a declarative HTTP
+        // `path`. Validate everything else through the upstream parser with
+        // the extended entries stripped, then check the extension shape
+        // itself against the rules the host applies (exactly one transport,
+        // action-id charset, declared target).
+        let mut manifest_json: Value = serde_json::from_str(&source).unwrap();
+        let mut invoke_sources = Vec::new();
+        for action in manifest_json["actionTypes"].as_array_mut().unwrap() {
+            let Some(sources) = action.get_mut("optionSources").and_then(Value::as_object_mut)
+            else {
+                continue;
+            };
+            let keys: Vec<String> = sources
+                .iter()
+                .filter(|(_, source)| source.get("invokeAction").is_some())
+                .map(|(key, _)| key.clone())
+                .collect();
+            for key in keys {
+                invoke_sources.push(sources.remove(&key).unwrap());
+            }
+            if sources.is_empty() {
+                action.as_object_mut().unwrap().remove("optionSources");
+            }
+        }
+        assert!(
+            !invoke_sources.is_empty(),
+            "the speak action should declare invokeAction option sources"
+        );
+        let action_ids: Vec<String> = manifest_json["actionTypes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|action| action["id"].as_str().map(str::to_owned))
+            .collect();
+        for source in &invoke_sources {
+            let target = source["invokeAction"].as_str().unwrap();
+            assert!(source.get("path").is_none(), "exactly one transport");
+            assert!(
+                target.bytes().all(|byte| byte.is_ascii_alphanumeric()
+                    || matches!(byte, b'.' | b'-' | b'_')),
+                "invokeAction id charset: {target}"
+            );
+            assert!(
+                action_ids.iter().any(|id| id == target),
+                "invokeAction target `{target}` must be a declared action type"
+            );
+        }
+        let stripped = serde_json::to_string(&manifest_json).unwrap();
+        let manifest = tiktools_plugin_api::manifest::PluginManifest::from_json_str(&stripped)
             .unwrap_or_else(|error| panic!("manifest should parse: {error}"));
 
         assert_eq!(manifest.id, "tts");

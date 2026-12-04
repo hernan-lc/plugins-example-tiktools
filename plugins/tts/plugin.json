@@ -246,7 +246,11 @@
                 "default": "Reverb-TTS voice cloning (non-commercial)"
               }
             }
-          ]
+          ],
+          "hint": {
+            "default": "Legacy fallback for bare voice values without a provider prefix. The voice picker already carries the provider."
+          },
+          "advanced": true
         },
         {
           "key": "text",
@@ -269,9 +273,7 @@
           "hint": {
             "default": "For chat commands such as !voice. Leave empty for normal text."
           },
-          "uiHints": {
-            "advanced": true
-          }
+          "advanced": true
         },
         {
           "key": "voice",
@@ -279,39 +281,11 @@
             "default": "Voice"
           },
           "kind": "select",
-          "value": "F1",
-          "options": [
-            {
-              "value": "F1"
-            },
-            {
-              "value": "F2"
-            },
-            {
-              "value": "F3"
-            },
-            {
-              "value": "F4"
-            },
-            {
-              "value": "F5"
-            },
-            {
-              "value": "M1"
-            },
-            {
-              "value": "M2"
-            },
-            {
-              "value": "M3"
-            },
-            {
-              "value": "M4"
-            },
-            {
-              "value": "M5"
-            }
-          ]
+          "value": "",
+          "optionsFrom": "plugin-action-options:tts.speak:voice",
+          "hint": {
+            "default": "Voices load live from the plugin: Supertonic presets and every stored Reverb-TTS reference. Empty uses the plugin default."
+          }
         },
         {
           "key": "language",
@@ -322,7 +296,8 @@
           "value": "en",
           "hint": {
             "default": "Examples: en, es, pt, fr, de, ja, ko."
-          }
+          },
+          "advanced": true
         },
         {
           "key": "volume",
@@ -373,37 +348,7 @@
           "min": 1,
           "max": 50,
           "step": 1,
-          "uiHints": {
-            "advanced": true
-          }
-        },
-        {
-          "key": "referenceAudio",
-          "label": {
-            "default": "Reference WAV (Reverb-TTS)"
-          },
-          "kind": "text",
-          "value": "",
-          "hint": {
-            "default": "Absolute path to a 2-30 second WAV. Required only for reverb-tts."
-          },
-          "uiHints": {
-            "advanced": true
-          }
-        },
-        {
-          "key": "referenceTranscript",
-          "label": {
-            "default": "Reference transcript (Reverb-TTS)"
-          },
-          "kind": "text",
-          "value": "",
-          "hint": {
-            "default": "Exact words spoken in the reference audio. Required only for reverb-tts."
-          },
-          "uiHints": {
-            "advanced": true
-          }
+          "advanced": true
         },
         {
           "key": "reference",
@@ -413,11 +358,9 @@
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Id of a stored voice reference from reference-list. Provides audio, transcript and language defaults; inline referenceAudio/referenceTranscript still override it."
+            "default": "Optional explicit reverb-tts voice reference override. The voice picker already embeds the reference; this only wins when both are set."
           },
-          "uiHints": {
-            "advanced": true
-          }
+          "advanced": true
         },
         {
           "key": "seed",
@@ -429,11 +372,16 @@
           "hint": {
             "default": "Optional reproducibility seed for reverb-tts."
           },
-          "uiHints": {
-            "advanced": true
-          }
+          "advanced": true
         }
-      ]
+      ],
+      "optionSources": {
+        "voice": {
+          "invokeAction": "tts.voice-list",
+          "itemsPath": "voices",
+          "timeoutMs": 8000
+        }
+      }
     },
     {
       "id": "tts.audio-play",
@@ -920,9 +868,7 @@
           "hint": {
             "default": "HTTP(S) direct media URL. Use either url or path."
           },
-          "uiHints": {
-            "advanced": true
-          }
+          "advanced": true
         },
         {
           "key": "path",
@@ -934,9 +880,7 @@
           "hint": {
             "default": "Use either path or url."
           },
-          "uiHints": {
-            "advanced": true
-          }
+          "advanced": true
         },
         {
           "key": "transcript",
@@ -948,9 +892,7 @@
           "hint": {
             "default": "Exact words spoken in the audio. When empty, the local ASR transcribes it."
           },
-          "uiHints": {
-            "advanced": true
-          }
+          "advanced": true
         },
         {
           "key": "language",
@@ -962,9 +904,7 @@
           "hint": {
             "default": "Optional ASR language hint such as es or en."
           },
-          "uiHints": {
-            "advanced": true
-          }
+          "advanced": true
         },
         {
           "key": "startSeconds",
@@ -976,9 +916,7 @@
           "hint": {
             "default": "Optional trim start in seconds."
           },
-          "uiHints": {
-            "advanced": true
-          }
+          "advanced": true
         },
         {
           "key": "durationSeconds",
@@ -990,9 +928,7 @@
           "hint": {
             "default": "Optional trim duration; references must end at 2-30 seconds."
           },
-          "uiHints": {
-            "advanced": true
-          }
+          "advanced": true
         }
       ]
     },
@@ -1011,6 +947,21 @@
         "tts"
       ],
       "fields": []
+    },
+    {
+      "id": "tts.voice-list",
+      "version": 1,
+      "title": {
+        "default": "List voices"
+      },
+      "description": {
+        "default": "Unified voice catalog: Supertonic presets and stored Reverb-TTS references with provider-prefixed values."
+      },
+      "tag": "tts",
+      "fields": [],
+      "requiredCapabilities": [
+        "tts"
+      ]
     },
     {
       "id": "tts.reference-delete",
