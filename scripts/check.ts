@@ -32,6 +32,38 @@ for (const entry of await readdir(join(root, 'plugins'), { withFileTypes: true }
   if (previous) problems.push(`plugins/${entry.name}: id ${id} already used by plugins/${previous}`);
   seen.set(id, entry.name);
 }
+// The UI SDK is a host runtime capability. Keep only generated declarations in
+// this repository: accidentally restoring executable runtime sources would let
+// plugin typechecks pass against code the host does not actually execute.
+const vendoredUiSdk = join(root, 'vendor', 'tiktools-plugin-ui');
+if (await stat(vendoredUiSdk).catch(() => null)) {
+  problems.push('vendor/tiktools-plugin-ui must not exist; use generated type-only declarations instead');
+}
+const rootPackage = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as {
+  devDependencies?: Record<string, unknown>;
+};
+if (rootPackage.devDependencies?.['@tiktools/plugin-ui'] !== 'file:./types/tiktools-plugin-ui') {
+  problems.push('@tiktools/plugin-ui must resolve to file:./types/tiktools-plugin-ui');
+}
+const typeSurface = join(root, 'types', 'tiktools-plugin-ui');
+async function collectFiles(directory: string): Promise<string[]> {
+  const files: string[] = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...await collectFiles(path));
+    else files.push(path);
+  }
+  return files;
+}
+if (!await stat(typeSurface).catch(() => null)) {
+  problems.push('types/tiktools-plugin-ui is missing; run bun run sync-sdk with a TikTools checkout available');
+} else {
+  for (const file of await collectFiles(typeSurface)) {
+    const allowed = file.endsWith('.d.ts') || file.endsWith('package.json') || file.endsWith('README.md');
+    if (!allowed) problems.push(`types/tiktools-plugin-ui contains executable runtime file ${file.slice(root.length + 1)}`);
+  }
+}
+
 // Webview plugin documents must carry the canonical CSP meta: a hand-written
 // `'self'`-only policy silently breaks production because framed plugin
 // documents carry an opaque origin. See scripts/lib/plugin-csp.ts.

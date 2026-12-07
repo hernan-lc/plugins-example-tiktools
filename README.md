@@ -41,17 +41,20 @@ bun run test:local           # everything above in one run; no Docker, no extern
 
 Rust plugins depend only on the public `tiktools-plugin-sdk` / `tiktools-plugin-api`
 crates, pinned to a TikTools revision in the root `Cargo.toml`. The plugin UI
-uses the public `@tiktools/plugin-ui` broker client; it is not on npm yet, so a
-pinned copy lives in `vendor/tiktools-plugin-ui` (refresh with
-`bun run sync-sdk`). The Event Gateway vendors the subset of the Universal
-Widget SDK it compiles (`plugins/event-gateway/vendor/universal`, with the same
-SHA-256 pins TikTools uses).
+uses the host-provided `@tiktools/plugin-ui` broker client. The runtime is never
+vendored or bundled here: the installer rewrites those imports to TikTools'
+trusted host modules. Because the package is not on npm yet,
+`types/tiktools-plugin-ui` contains generated type-only declarations for editors
+and `vue-tsc` (refresh with `bun run sync-sdk`). The Event Gateway vendors the
+subset of the Universal Widget SDK it compiles
+(`plugins/event-gateway/vendor/universal`, with the same SHA-256 pins TikTools
+uses).
 
 ## Developing with TikTools
 
 The sibling paths below are optional local-development examples, not CI
 requirements. This repository's workflow checks out only this repository and
-uses the Git-pinned Rust SDK and vendored UI client. TikTools' normal CI checks
+uses the Git-pinned Rust SDK and type-only UI declarations. TikTools' normal CI checks
 its host/runtime fixtures without cloning these integration sources. Custom
 locations work through `TIKTOOLS_PLUGINS_REPO` (host to plugins) and
 `TIKTOOLS_APP_DIR` (plugin tooling to host); absolute paths avoid any dependence
@@ -113,7 +116,7 @@ cargo build --workspace \
 The SonicBoom host/plugin interop suite (`plugins/sonicboom/ui/tests/interop.spec.ts`)
 bundles the real TikTools WebView host shim; it runs when `TIKTOOLS_APP_DIR`
 (or a sibling `TikTools-app` / `Tiktok-Live-APPv3` checkout) is present and is
-skipped otherwise. `sync-sdk` uses the same checkout names. For a custom name:
+skipped otherwise. `sync-sdk` uses the same checkout names to regenerate the type-only SDK declarations. For a custom name:
 
 ```bash
 TIKTOOLS_APP_DIR=/path/to/TikTools bun run sync-sdk

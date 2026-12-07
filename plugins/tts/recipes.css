@@ -1,3 +1,6 @@
+/* Local TTS semantic deck recipes. The install-time TikTools utility compiler
+   expands Tailwind-like @apply compositions and emits this recipe layer as the
+   plugin's isolated style.css artifact. */
 /* Local TTS "deck" theme: monospace control-room panels over the shared kit.
  * Orange is the action color, cyan the signal color; everything else steps
  * back so the eye lands on what is actionable. */
@@ -33,9 +36,7 @@ body {
 #app { min-height: 100vh; }
 
 .page {
-  max-width: 1060px;
-  margin: 0 auto;
-  padding: 14px 18px 48px;
+  @apply mx-auto max-w-[1060px] px-[18px] pb-12 pt-3.5;
 }
 
 .muted { color: var(--deck-muted); }
@@ -46,13 +47,7 @@ body {
 
 /* ---------- header ---------- */
 .page__head {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 6px 0 14px;
-  border-bottom: 1px solid var(--deck-border);
-  margin-bottom: 16px;
-  flex-wrap: wrap;
+  @apply mb-4 flex flex-wrap items-center gap-[18px] border-0 border-b border-solid border-[var(--deck-border)] px-0 pb-3.5 pt-1.5;
 }
 .page__brand { display: flex; align-items: center; gap: 10px; }
 .page__brand h1 {
@@ -101,14 +96,7 @@ body {
 
 /* ---------- panels ---------- */
 .panel {
-  background: var(--deck-panel);
-  border: 1px solid var(--deck-border);
-  border-radius: 8px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
+  @apply flex min-w-0 flex-col gap-2.5 rounded-lg border border-solid border-[var(--deck-border)] bg-[var(--deck-panel)] px-4 py-3.5;
 }
 .panel--accent { border-color: rgba(255, 92, 26, 0.35); }
 .panel__head {
@@ -178,16 +166,7 @@ button { font-family: var(--deck-mono); }
 .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-primary--block { width: 100%; padding: 12px; }
 .btn-ghost {
-  background: var(--deck-inset);
-  border: 1px solid var(--deck-border);
-  color: var(--deck-text);
-  font-size: 11px;
-  padding: 7px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  @apply inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-solid border-[var(--deck-border)] bg-[var(--deck-inset)] px-3 py-[7px] text-[11px] text-[var(--deck-text)];
 }
 .btn-ghost:hover:not(:disabled) { border-color: var(--deck-border-strong); }
 .btn-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -219,10 +198,7 @@ button { font-family: var(--deck-mono); }
 .input--narrow { width: 110px; }
 .textarea { resize: vertical; min-height: 80px; }
 .field-row {
-  display: flex;
-  gap: 12px;
-  align-items: flex-end;
-  flex-wrap: wrap;
+  @apply flex flex-wrap items-end gap-3;
 }
 .field-row__grow { flex: 1; min-width: 160px; }
 .field-row__end { margin-left: auto; }
