@@ -19,18 +19,13 @@ use tiktools_moderation_plugin::{
 };
 use tiktools_moderation_plugin::tokenizer::Tokenizer;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 enum DownloadState {
+    #[default]
     Idle,
     Downloading { file: String, written: u64, total: u64 },
     Ready,
     Failed(String),
-}
-
-impl Default for DownloadState {
-    fn default() -> Self {
-        Self::Idle
-    }
 }
 
 fn scoped_data_dir(root: &Path) -> PathBuf {

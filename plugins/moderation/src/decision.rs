@@ -83,16 +83,20 @@ mod tests {
 
     #[test]
     fn medium_action_is_configurable() {
-        let mut settings = ModerationSettings::default();
-        settings.medium_severity_action = SeverityAction::Tts;
+        let settings = ModerationSettings {
+            medium_severity_action: SeverityAction::Tts,
+            ..Default::default()
+        };
         let decision = moderation_decision(&event_with("medium"), &settings).unwrap();
         assert_eq!(decision.targets, vec![DecisionTarget::Tts]);
     }
 
     #[test]
     fn disabled_settings_never_propose() {
-        let mut settings = ModerationSettings::default();
-        settings.enabled = false;
+        let settings = ModerationSettings {
+            enabled: false,
+            ..Default::default()
+        };
         assert!(moderation_decision(&event_with("high"), &settings).is_none());
     }
 

@@ -403,7 +403,6 @@ impl LocalTtsPlugin {
             Some(provider) => provider,
             None => provider_name(config, "supertonic")?,
         };
-        let voice = voice;
         let configured_language = optional_string(config, "language");
         let inference_steps = optional_u64(config, "inferenceSteps")
             .unwrap_or(DEFAULT_INFERENCE_STEPS as u64) as usize;

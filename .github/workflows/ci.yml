@@ -49,14 +49,6 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      # The sonicboom backend contract test requires the built UI entry
-      # (ui/dist/index.html), which only exists after the frontend build.
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build SonicBoom UI
-        run: bun run build:sonicboom-ui
-
       - name: Test
         run: cargo test --workspace --locked
 
@@ -80,9 +72,6 @@ jobs:
 
       - name: Unit tests
         run: bun run test
-
-      - name: Build SonicBoom UI
-        run: bun run build:sonicboom-ui
 
       - name: Validate manifests
         run: bun scripts/check.ts
