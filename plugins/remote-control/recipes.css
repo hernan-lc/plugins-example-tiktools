@@ -1,9 +1,10 @@
+/* Remote Control semantic recipes. The install-time utility compiler expands
+   the Tailwind-like @apply compositions into the plugin's isolated style.css. */
 :root {
   color-scheme: dark;
   --rc-bg: #090d18;
   --rc-panel: rgba(18, 24, 40, 0.88);
   --rc-panel-strong: rgba(24, 31, 52, 0.96);
-  --rc-panel-soft: rgba(99, 102, 241, 0.08);
   --rc-border: rgba(148, 163, 184, 0.18);
   --rc-border-strong: rgba(129, 140, 248, 0.42);
   --rc-text: #eef2ff;
@@ -14,46 +15,33 @@
   --rc-good: #34d399;
   --rc-danger: #fb7185;
   --rc-control: #0d1322;
-  --rc-radius: 14px;
   --rc-control-h: 34px;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 * { box-sizing: border-box; }
+button, input, select { font: inherit; }
 
 body {
   margin: 0;
   min-width: 320px;
+  color: var(--rc-text);
+  font-size: 13px;
+  line-height: 1.45;
   background:
     radial-gradient(circle at 12% -10%, rgba(99, 102, 241, 0.22), transparent 36rem),
     radial-gradient(circle at 92% 6%, rgba(45, 212, 191, 0.12), transparent 30rem),
     var(--rc-bg);
-  color: var(--rc-text);
-  font-size: 13px;
-  line-height: 1.45;
 }
-
-button,
-input,
-select { font: inherit; }
 
 button {
-  min-height: var(--rc-control-h);
-  padding: 6px 12px;
-  border: 1px solid var(--rc-border);
-  border-radius: 9px;
-  background: rgba(30, 41, 59, 0.72);
-  color: var(--rc-text);
-  cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+  @apply min-h-[34px] cursor-pointer rounded-[9px] border border-solid border-[var(--rc-border)] bg-[rgba(30,41,59,0.72)] px-3 py-1.5 text-[var(--rc-text)] transition-colors;
 }
-
 button:hover:not(:disabled) {
   border-color: var(--rc-border-strong);
   background: rgba(51, 65, 85, 0.82);
   transform: translateY(-1px);
 }
-
 button:disabled { cursor: not-allowed; opacity: 0.48; }
 button.primary {
   border-color: transparent;
@@ -83,73 +71,35 @@ select:focus-visible {
 }
 
 input {
-  min-height: var(--rc-control-h);
-  min-width: 0;
-  padding: 6px 10px;
-  border: 1px solid var(--rc-border);
-  border-radius: 9px;
-  background: var(--rc-control);
-  color: var(--rc-text);
+  @apply min-h-[34px] min-w-0 rounded-[9px] border border-solid border-[var(--rc-border)] bg-[var(--rc-control)] px-2.5 py-1.5 text-[var(--rc-text)];
 }
 input::placeholder { color: var(--rc-subtle); }
 select { min-width: 0; }
 
 .remote {
-  display: grid;
-  gap: 18px;
-  width: min(100%, 1320px);
-  min-height: 100vh;
-  margin: 0 auto;
-  padding: 22px;
+  @apply mx-auto grid min-h-screen w-full max-w-[1320px] gap-[18px] p-[22px];
 }
 
 .remote__top {
-  display: grid;
+  @apply grid items-end gap-5 rounded-[20px] border border-solid border-[var(--rc-border)] p-[20px_22px];
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 20px;
-  align-items: end;
-  padding: 20px 22px;
-  border: 1px solid var(--rc-border);
-  border-radius: 20px;
   background:
     linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(15, 23, 42, 0.2) 52%),
     rgba(15, 23, 42, 0.62);
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
 }
 .remote__top h1 {
-  margin: 0;
-  font-size: clamp(24px, 3vw, 34px);
-  line-height: 1.05;
-  letter-spacing: -0.04em;
+  @apply m-0 text-[clamp(24px,3vw,34px)] leading-[1.05] tracking-[-0.04em];
 }
 .remote__lede {
-  max-width: 58ch;
-  margin: 8px 0 0;
-  color: var(--rc-muted);
-  font-size: 14px;
+  @apply m-0 mt-2 max-w-[58ch] text-[14px] text-[var(--rc-muted)];
 }
 
 .chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  @apply m-0 flex list-none flex-wrap justify-end gap-2 p-0;
 }
 .chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 28px;
-  padding: 4px 10px;
-  border: 1px solid var(--rc-border);
-  border-radius: 999px;
-  background: rgba(2, 6, 23, 0.38);
-  color: var(--rc-muted);
-  font-size: 12px;
-  white-space: nowrap;
+  @apply inline-flex min-h-[28px] items-center gap-[7px] whitespace-nowrap rounded-full border border-solid border-[var(--rc-border)] bg-[rgba(2,6,23,0.38)] px-2.5 py-1 text-[12px] text-[var(--rc-muted)];
 }
 .chip::before {
   content: "";
@@ -162,14 +112,17 @@ select { min-width: 0; }
   border-color: rgba(52, 211, 153, 0.38);
   color: #a7f3d0;
 }
-.chip[data-state="signed-in"]::before { background: var(--rc-good); box-shadow: 0 0 12px rgba(52, 211, 153, .5); }
+.chip[data-state="signed-in"]::before {
+  background: var(--rc-good);
+  box-shadow: 0 0 12px rgba(52, 211, 153, .5);
+}
 
-.alert,
+.alert {
+  @apply m-0 rounded-[12px] border border-solid px-3 py-2.5;
+  overflow-wrap: anywhere;
+}
 .notice {
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid;
-  border-radius: 12px;
+  @apply m-0 rounded-[12px] border border-solid px-3 py-2.5;
   overflow-wrap: anywhere;
 }
 .alert {
@@ -184,21 +137,12 @@ select { min-width: 0; }
 }
 
 .toolbar {
-  display: grid;
+  @apply grid items-end gap-4 rounded-[18px] border border-solid border-[var(--rc-border)] bg-[var(--rc-panel)] p-4;
   grid-template-columns: minmax(220px, 1.1fr) minmax(260px, 1.3fr) auto;
-  gap: 16px;
-  align-items: end;
-  padding: 16px;
-  border: 1px solid var(--rc-border);
-  border-radius: 18px;
-  background: var(--rc-panel);
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.2);
 }
 .toolbar__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
+  @apply flex flex-wrap justify-end gap-2;
 }
 
 .field { display: grid; gap: 6px; min-width: 0; }
@@ -210,32 +154,18 @@ select { min-width: 0; }
   text-transform: uppercase;
 }
 .field__row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
+  @apply flex min-w-0 flex-wrap gap-2;
 }
 .field__row > input,
 .field__row > select { flex: 1 1 10rem; min-width: 0; max-width: 100%; }
 
 .tk-masonry {
-  display: grid;
+  @apply grid items-stretch gap-4;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 16px;
-  align-items: stretch;
 }
 .card {
-  position: relative;
-  display: grid;
-  gap: 14px;
-  align-content: start;
-  min-width: 0;
-  padding: 16px;
-  border: 1px solid var(--rc-border);
-  border-radius: 18px;
-  background: var(--rc-panel);
+  @apply relative grid min-w-0 content-start gap-3.5 overflow-hidden rounded-[18px] border border-solid border-[var(--rc-border)] bg-[var(--rc-panel)] p-4;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.2);
-  overflow: hidden;
 }
 .card::before {
   content: "";
@@ -246,100 +176,47 @@ select { min-width: 0; }
   opacity: .7;
 }
 .card h2 {
-  display: flex;
-  align-items: center;
-  margin: 0;
-  font-size: 15px;
-  letter-spacing: -0.01em;
+  @apply m-0 flex items-center text-[15px] tracking-[-0.01em];
 }
 .card--setup { grid-column: span 5; }
 .card--invite { grid-column: span 7; }
 .card--requests,
 .card--access { grid-column: span 6; }
 
-.hint {
-  margin: 0;
-  color: var(--rc-muted);
-}
-.row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
+.hint { @apply m-0 text-[var(--rc-muted)]; }
+.row-actions { @apply flex flex-wrap items-center gap-2; }
 .count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 20px;
-  margin-left: 7px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: rgba(129, 140, 248, 0.18);
-  color: #c7d2fe;
-  font-size: 11px;
-  font-weight: 700;
+  @apply ml-[7px] inline-flex h-[20px] min-w-[22px] items-center justify-center rounded-full bg-[rgba(129,140,248,0.18)] px-[7px] text-[11px] font-bold text-[#c7d2fe];
 }
-.rows {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+.rows { @apply m-0 grid list-none gap-2 p-0; }
 .row {
-  display: grid;
+  @apply grid items-center gap-2.5 rounded-[12px] border border-solid border-[rgba(148,163,184,0.13)] bg-[rgba(2,6,23,0.24)] p-2.5;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 10px;
-  align-items: center;
-  padding: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.13);
-  border-radius: 12px;
-  background: rgba(2, 6, 23, 0.24);
 }
 .row:hover { border-color: rgba(129, 140, 248, 0.28); }
 .row__label {
-  min-width: 0;
+  @apply min-w-0 font-semibold;
   overflow-wrap: anywhere;
-  font-weight: 600;
 }
 .row__meta {
-  color: var(--rc-muted);
-  font-size: 12px;
+  @apply whitespace-nowrap text-[12px] text-[var(--rc-muted)];
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .token {
-  display: grid;
-  gap: 7px;
-  padding: 11px;
-  border: 1px solid rgba(45, 212, 191, 0.25);
-  border-radius: 12px;
-  background: rgba(20, 184, 166, 0.08);
+  @apply grid gap-[7px] rounded-[12px] border border-solid border-[rgba(45,212,191,0.25)] bg-[rgba(20,184,166,0.08)] p-[11px];
 }
 .token__value {
-  padding: 8px;
-  border-radius: 8px;
-  background: rgba(2, 6, 23, 0.48);
-  color: #99f6e4;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+  @apply rounded-lg bg-[rgba(2,6,23,0.48)] p-2 font-mono text-[12px] text-[#99f6e4];
   overflow-wrap: anywhere;
   user-select: all;
 }
 
 .advanced {
-  border: 1px solid var(--rc-border);
-  border-radius: 18px;
-  background: rgba(15, 23, 42, 0.58);
+  @apply rounded-[18px] border border-solid border-[var(--rc-border)] bg-[rgba(15,23,42,0.58)];
 }
 .advanced > summary {
-  cursor: pointer;
-  padding: 14px 16px;
-  color: var(--rc-muted);
-  font-weight: 700;
+  @apply cursor-pointer p-[14px_16px] font-bold text-[var(--rc-muted)];
   list-style-position: inside;
 }
 .advanced > summary:hover { color: var(--rc-text); }
@@ -350,15 +227,7 @@ select { min-width: 0; }
 .advanced > *:not(summary) { margin: 14px 16px; }
 .advanced > * + * { margin-top: 14px; }
 .result {
-  max-height: 280px;
-  margin: 0;
-  overflow: auto;
-  padding: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  border-radius: 12px;
-  background: #070b14;
-  color: #c4b5fd;
-  font-size: 12px;
+  @apply m-0 max-h-[280px] overflow-auto rounded-[12px] border border-solid border-[rgba(148,163,184,0.14)] bg-[#070b14] p-3 text-[12px] text-[#c4b5fd];
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
