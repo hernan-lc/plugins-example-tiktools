@@ -94,7 +94,9 @@ mod tests {
         // Registration must never panic or corrupt the builder: on a Vulkan
         // machine the gpu flag comes back true, elsewhere the builder
         // recovers and commits on CPU.
-        let builder = ort::session::Session::builder().expect("session builder");
+        let environment = crate::engine::environment().expect("ort environment");
+        let builder =
+            ort::session::Session::builder(&environment).expect("session builder");
         let gpu = super::with_gpu(builder);
         eprintln!("webgpu ep registered: {}", gpu.gpu);
     }

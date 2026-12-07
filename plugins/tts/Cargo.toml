@@ -8,7 +8,7 @@ publish = false
 anyhow = "1"
 hound = "3.5"
 ndarray = "0.17"
-ort = { version = "=2.0.0-rc.13", features = ["ndarray", "webgpu"] }
+ort = { version = "=2.0.0-rc.15", features = ["ndarray", "webgpu"] }
 rand = "0.9"
 reqwest = { workspace = true, features = ["blocking"] }
 serde = { version = "1", features = ["derive"] }

@@ -598,16 +598,28 @@ impl TtsEngine {
     }
 }
 
+/// The process-wide ONNX Runtime environment. `ort` 2.x requires every
+/// session builder to borrow an explicit environment, so it is created once
+/// here and shared by all sessions.
+pub(crate) fn environment() -> Result<ort::environment::Environment> {
+    static ENVIRONMENT: std::sync::OnceLock<Result<ort::environment::Environment, String>> =
+        std::sync::OnceLock::new();
+    ENVIRONMENT
+        .get_or_init(|| ort::init().build().map_err(|error| error.to_string()))
+        .clone()
+        .map_err(|error| anyhow!("ONNX Runtime initialization failed: {error}"))
+}
+
 pub(crate) fn initialize_ort() -> Result<()> {
-    let environment =
-        ort::environment::Environment::current().context("ONNX Runtime initialization failed")?;
+    let environment = environment()?;
     static SEVERITY: std::sync::Once = std::sync::Once::new();
     SEVERITY.call_once(|| environment.set_log_level(ort::logging::LogLevel::Error));
     Ok(())
 }
 
 fn build_session(path: &Path) -> Result<ort::session::Session> {
-    let builder = ort::session::Session::builder()?;
+    let environment = environment()?;
+    let builder = ort::session::Session::builder(&environment)?;
     let _gpu = crate::gpu::gpu_lock();
     let gpu = crate::gpu::with_gpu(builder);
     eprintln!(

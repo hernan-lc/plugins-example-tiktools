@@ -27,7 +27,8 @@ fn fail(context: &str, error: impl std::fmt::Display) -> anyhow::Error {
 }
 
 fn base_builder(threads: usize) -> Result<ort::session::builder::SessionBuilder> {
-    Session::builder()
+    let environment = crate::engine::environment()?;
+    Session::builder(&environment)
         .map_err(|error| fail("session setup", error))?
         .with_intra_threads(threads.clamp(1, 32))
         .map_err(|error| fail("thread setup", error))

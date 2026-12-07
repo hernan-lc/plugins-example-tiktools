@@ -129,6 +129,18 @@ pub fn download_model_file(
     Ok(true)
 }
 
+/// The process-wide ONNX Runtime environment. `ort` 2.x requires every
+/// session builder to borrow an explicit environment, so it is created once
+/// here and shared by all sessions.
+fn environment() -> Result<ort::environment::Environment> {
+    static ENVIRONMENT: std::sync::OnceLock<Result<ort::environment::Environment, String>> =
+        std::sync::OnceLock::new();
+    ENVIRONMENT
+        .get_or_init(|| ort::init().build().map_err(|error| error.to_string()))
+        .clone()
+        .map_err(|error| anyhow!("ONNX Runtime initialization failed: {error}"))
+}
+
 /// The q8 decision graph: token ids in, one logit per option out. The model
 /// is small enough for CPU (the model card measures 130-230 ms per question
 /// on a laptop CPU), so no GPU runtime is required.
@@ -139,7 +151,8 @@ pub struct DecisionSession {
 impl DecisionSession {
     pub fn load(dir: &Path) -> Result<Self> {
         let path = dir.join("model_quantized.onnx");
-        let session = ort::session::Session::builder()?
+        let environment = environment()?;
+        let session = ort::session::Session::builder(&environment)?
             .commit_from_file(&path)
             .with_context(|| format!("could not load ONNX session {}", path.display()))?;
         Ok(Self { session })

@@ -36,7 +36,9 @@ const MAX_STEPS: usize = 100_000;
 
 fn session(path: &Path) -> Result<Session, AsrError> {
     crate::engine::initialize_ort().map_err(|e| AsrError::Model(format!("ONNX runtime: {e:#}")))?;
-    Session::builder()
+    let environment = crate::engine::environment()
+        .map_err(|e| AsrError::Model(format!("ONNX runtime: {e:#}")))?;
+    Session::builder(&environment)
         .map_err(|e| AsrError::Model(format!("session setup: {e}")))?
         .with_intra_threads(4)
         .map_err(|e| AsrError::Model(format!("thread setup: {e}")))?
