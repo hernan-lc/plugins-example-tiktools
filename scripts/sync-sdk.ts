@@ -21,7 +21,7 @@ if (!app) throw new Error('TikTools checkout not found; set TIKTOOLS_APP_DIR to 
 const source = join(app, 'packages', 'plugin-ui');
 const target = join(root, 'vendor', 'tiktools-plugin-ui');
 const pkg = JSON.parse(await readFile(join(source, 'package.json'), 'utf8')) as { version: string };
-for (const file of ['package.json', 'README.md', 'src/broker.ts', 'src/kit.css', 'src/tour.ts', 'src/icons.ts']) {
+for (const file of ['package.json', 'README.md', 'src/broker.ts', 'src/kit.css', 'src/kit.ts', 'src/guides.ts', 'src/styles.ts', 'src/utility.generated.ts', 'src/tour.ts', 'src/icons.ts', 'src/jsx-runtime.ts']) {
   await cp(join(source, file), join(target, file));
 }
 await cp(join(source, 'src', 'vue'), join(target, 'src', 'vue'), { recursive: true });
@@ -32,7 +32,7 @@ await cp(join(source, 'src', 'vue'), join(target, 'src', 'vue'), { recursive: tr
 const installed = join(root, 'node_modules', '@tiktools', 'plugin-ui');
 if (await stat(join(installed, 'package.json')).then((info) => info.isFile(), () => false)) {
   await mkdir(join(installed, 'src'), { recursive: true });
-  for (const file of ['package.json', 'README.md', 'src/broker.ts', 'src/kit.css', 'src/tour.ts', 'src/icons.ts']) {
+  for (const file of ['package.json', 'README.md', 'src/broker.ts', 'src/kit.css', 'src/kit.ts', 'src/guides.ts', 'src/styles.ts', 'src/utility.generated.ts', 'src/tour.ts', 'src/icons.ts', 'src/jsx-runtime.ts']) {
     await cp(join(source, file), join(installed, file));
   }
   await cp(join(source, 'src', 'vue'), join(installed, 'src', 'vue'), { recursive: true });
