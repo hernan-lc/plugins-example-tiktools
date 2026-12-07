@@ -11,7 +11,7 @@ import {
   type TtsCommentMode,
   type TtsLogEntry,
   type TtsSettings,
-} from '../../../shared/tts/tts-policy.ts';
+} from '../shared/tts/tts-policy.ts';
 import { voiceOptions } from './tts-voice-options.ts';
 import { TtsAllowedUsers } from './TtsAllowedUsers.vue';
 import { TtsSpecialUsers } from './TtsSpecialUsers.vue';

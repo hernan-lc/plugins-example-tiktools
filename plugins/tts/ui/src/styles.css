@@ -1,8 +1,6 @@
 /* Local TTS "deck" theme: monospace control-room panels over the shared kit.
  * Orange is the action color, cyan the signal color; everything else steps
  * back so the eye lands on what is actionable. */
-@import '../../../../vendor/tiktools-plugin-ui/src/kit.css';
-
 :root {
   --deck-bg: #0a0c10;
   --deck-panel: #10141b;

@@ -251,7 +251,7 @@ mod tests {
     use serde_json::Value;
 
     /// The shared fixture file both language implementations replay.
-    const FIXTURES: &str = include_str!("../../shared/tts/fixtures/sanitizer-cases.json");
+    const FIXTURES: &str = include_str!("../../ui/src/shared/tts/fixtures/sanitizer-cases.json");
 
     fn settings_from(defaults: &Value, override_json: Option<&Value>) -> TtsTextSanitizerSettings {
         let mut settings = TtsTextSanitizerSettings {

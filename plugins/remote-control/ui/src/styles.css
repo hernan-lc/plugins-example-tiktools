@@ -1,5 +1,3 @@
-@import '../../../../vendor/tiktools-plugin-ui/src/kit.css';
-
 :root { color-scheme: dark; --bg: var(--tk-bg, #151820); font-family: system-ui, sans-serif; }
 * { box-sizing: border-box; }
 body { margin: 0; background: #151820; color: var(--tk-text); font-size: var(--tk-font); line-height: 1.45; }

@@ -11,7 +11,7 @@ import {
   clampNumber,
   normalizeHandle,
   type TtsSettings,
-} from '../../../shared/tts/tts-policy.ts';
+} from '../shared/tts/tts-policy.ts';
 import { voiceOptions } from './tts-voice-options.ts';
 
 type TtsSpecialUsersProps = {

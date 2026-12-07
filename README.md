@@ -8,7 +8,7 @@ ships without any of them, and installs them like any other plugin (registry,
 
 | Directory | Plugin id | Runtime | Notes |
 | --- | --- | --- | --- |
-| `plugins/sonicboom` | `sonicboom.server` | process + WebView UI | SonicBoom TTS: Rust backend (`backend/`), Vue UI (`ui/`), shared TS policy (`shared/`) |
+| `plugins/sonicboom` | `sonicboom.server` | process + WebView UI | SonicBoom TTS: Rust backend (`backend/`), no-build Vue UI (`ui/`), UI-confined shared TS policy (`ui/src/shared/`) |
 | `plugins/tts` | `tts` | process | CLI-first local TTS embedded directly in the plugin; no server, HTTP, WebSocket, or auth |
 | `plugins/audio-process` | `audio.play.process` | process | Minimal Rust process plugin |
 | `plugins/event-gateway` | `tiktools.event-gateway` | process | Loopback HTTP/WebSocket gateway; serves the TikTools OBS widgets |
@@ -31,12 +31,11 @@ working. Manifest repository URLs now point to this repository.
 
 ```bash
 bun install --frozen-lockfile
-bun run typecheck            # SonicBoom UI + hotkeys guest
+bun run typecheck            # plugin UI TypeScript + hotkeys guest
 bun run test                 # TypeScript unit tests
-bun run build:sonicboom-ui   # plugins/sonicboom/ui/dist
 cargo test --workspace --locked
-bun run check               # manifest ids / versions / runtimes
-bun run e2e:sonicboom        # compiled UI; install Playwright Chromium first
+bun run check               # manifest ids / versions / CSP metas
+bun run e2e:sonicboom        # install-time compiled UI; install Playwright Chromium first
 bun run test:local           # everything above in one run; no Docker, no external services
 ```
 
@@ -68,8 +67,11 @@ workspace/
 ```
 
 Install this repository's dependencies first with `bun install --frozen-lockfile`.
-`bun run start` in TikTools then builds supported packages here, including the
-SonicBoom UI, and stages them under TikTools' generated `.dev-plugins`
+`bun run start` in TikTools then builds supported backend packages here and
+stages them under TikTools' generated `.dev-plugins`. The three Vue plugin
+UIs are no-build packages: TikTools compiles their `.vue` and TypeScript UI
+modules while staging or installing them, so this repository has no Vite UI
+build step.
 (loaded through `TIKTOOLS_DEV_PLUGINS_DIR`). A failed package is reported and
 skipped without blocking the app. Each preparation clears the generated root,
 so deleted or failed packages cannot remain active from an earlier run. Point at
@@ -87,8 +89,9 @@ bun scripts/task.ts plugins --plugin sonicboom --debug
 
 Archives go to TikTools' `dist/plugins/` by default; use `--out /path/to/output`
 to choose another directory. `--plugin` accepts a directory name or manifest id.
-The packager supports SonicBoom's `backend/Cargo.toml` layout and rebuilds its
-UI before including it. Native/process archives are target-specific;
+The packager supports SonicBoom's `backend/Cargo.toml` layout. Webview UI
+sources are packaged directly and compiled by the installer or development
+staging pipeline. Native/process archives are target-specific;
 declarative archives are target-independent. `examples/sonicboom-server-declarative`
 is reference material with a duplicate id and is deliberately excluded.
 

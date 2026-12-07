@@ -1,10 +1,15 @@
 {
   "compilerOptions": {
-    "lib": ["ESNext", "DOM"],
+    "lib": [
+      "ESNext",
+      "DOM"
+    ],
     "target": "ESNext",
     "module": "Preserve",
     "moduleDetection": "force",
-    "types": ["bun"],
+    "types": [
+      "bun"
+    ],
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
@@ -18,5 +23,9 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["env.d.ts", "src/vite-env.d.ts", "src/**/*.ts", "src/**/*.vue", "vite.config.ts"]
+  "include": [
+    "env.d.ts",
+    "src/**/*.ts",
+    "src/**/*.vue"
+  ]
 }

@@ -11,7 +11,7 @@ import {
   clampNumber,
   normalizeHandle,
   type TtsSettings,
-} from '../../../shared/tts/tts-policy.ts';
+} from '../shared/tts/tts-policy.ts';
 
 type TtsAllowedUsersProps = {
   locale: Locale;

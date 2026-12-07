@@ -5,9 +5,9 @@ import { defineConfig, devices } from '@playwright/test';
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 /**
- * Standalone suite for the SonicBoom plugin UI, run against its compiled
- * `ui/dist/` output (`bun x vite build --config plugins/sonicboom/ui/vite.config.ts` first). The UI talks to
- * a fake `window.tiktools` broker installed per test — never to the real
+ * Standalone suite for the SonicBoom no-build plugin UI, run against the
+ * artifacts produced by TikTools' install-time compiler. The UI talks to a
+ * fake `window.tiktools` broker installed per test — never to the real
  * host — so the package stays independently testable.
  *
  * Run from the plugin repository: `bun run e2e:sonicboom`
@@ -38,8 +38,7 @@ export default defineConfig({
   ],
 
   webServer: {
-    command:
-      'bunx vite preview --config plugins/sonicboom/ui/vite.config.ts --host 127.0.0.1 --port 4173 --strictPort',
+    command: 'bun plugins/sonicboom/ui/tests/static-server.ts',
     url: 'http://127.0.0.1:4173',
     cwd: repoRoot,
     reuseExistingServer: true,

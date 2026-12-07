@@ -11,7 +11,7 @@ import {
   ttsBudgetMs,
   type TtsLogEntry,
   type TtsSettings,
-} from '../../shared/tts/tts-policy.ts';
+} from './shared/tts/tts-policy.ts';
 import { PluginBroker } from '@tiktools/plugin-ui';
 import { TtsSettingsPanel } from './components/TtsSettingsPanel.vue';
 import { outputsTarget } from './components/source.ts';

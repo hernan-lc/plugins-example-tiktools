@@ -9,7 +9,7 @@ import { t, type Locale } from '../i18n/index.ts';
 import {
   TTS_LIMITS,
   type TtsLogEntry,
-} from '../../../shared/tts/tts-policy.ts';
+} from '../shared/tts/tts-policy.ts';
 import { voiceOptions } from './tts-voice-options.ts';
 
 type TtsVoiceTesterProps = {

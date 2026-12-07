@@ -8,15 +8,17 @@ From this plugin repository root:
 bun install --frozen-lockfile
 bun run typecheck
 bun run test
-bun run build:sonicboom-ui
 cargo test -p sonicboom-backend --locked
 bun run e2e:sonicboom
 ```
 
-The browser suite needs Playwright Chromium. Its host interop cases also use
-`TIKTOOLS_APP_DIR` or a sibling TikTools checkout; they skip when none exists.
-In the **TikTools checkout**, `bun run start` builds the backend and UI into
-`.dev-plugins/sonicboom.server`. Use `bun scripts/task.ts prepare-plugins` to
+The browser suite needs Playwright Chromium and a TikTools checkout. It stages
+the plugin through `tiktools-plugin dev stage`, so the tests exercise the same
+install-time Vue/TypeScript compilation the host performs; there is no Vite UI
+build. Its host interop cases use `TIKTOOLS_APP_DIR` or a sibling TikTools
+checkout and skip when none exists.
+In the **TikTools checkout**, `bun run start` builds the backend and stages the
+no-build UI into `.dev-plugins/sonicboom.server`. Use `bun scripts/task.ts prepare-plugins` to
 prepare without launching, or `bun scripts/task.ts plugins --plugin sonicboom`
 to create an archive in TikTools' `dist/plugins/`. TikTools finds this repository
 beside it or through `TIKTOOLS_PLUGINS_REPO`.

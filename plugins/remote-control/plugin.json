@@ -228,7 +228,7 @@
   "ui": {
     "apiVersion": 1,
     "mode": "webview",
-    "entry": "ui/dist/index.html",
+    "entry": "ui/index.html",
     "pages": [
       {
         "id": "remote",

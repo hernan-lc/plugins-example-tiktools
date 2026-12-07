@@ -10,7 +10,7 @@ import {
   type TtsEmoteSpeechMode,
   type TtsSettings,
   type TtsTextSanitizerSettings,
-} from '../../../shared/tts/tts-policy.ts';
+} from '../shared/tts/tts-policy.ts';
 
 type TtsTextProcessingProps = {
   locale: Locale;
