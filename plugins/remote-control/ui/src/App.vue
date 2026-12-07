@@ -343,6 +343,7 @@ onMounted(async () => {
           >
           <button
             type="submit"
+            class="primary"
             :disabled="busy"
           >
             {{ t.create }}
@@ -352,6 +353,7 @@ onMounted(async () => {
       <div class="toolbar__actions">
         <button
           type="button"
+          class="primary"
           :disabled="busy"
           @click="toggleLink(true)"
         >
@@ -369,7 +371,7 @@ onMounted(async () => {
 
     <div class="tk-masonry">
       <section
-        class="card"
+        class="card card--setup"
         aria-labelledby="remote-this-pc"
       >
         <h2 id="remote-this-pc">{{ t.thisPc }}</h2>
@@ -379,6 +381,7 @@ onMounted(async () => {
         <div class="row-actions">
           <button
             type="button"
+            class="primary"
             :disabled="busy || !selectedTeam"
             @click="enroll('host')"
           >
@@ -395,7 +398,7 @@ onMounted(async () => {
       </section>
 
       <section
-        class="card"
+        class="card card--invite"
         aria-labelledby="remote-invite"
       >
         <h2 id="remote-invite">{{ t.invite }}</h2>
@@ -417,6 +420,7 @@ onMounted(async () => {
             </select>
             <button
               type="button"
+              class="primary"
               :disabled="busy || !selectedTeam"
               @click="invite"
             >
@@ -435,7 +439,7 @@ onMounted(async () => {
       </section>
 
       <section
-        class="card"
+        class="card card--requests"
         aria-labelledby="remote-requests"
       >
         <h2 id="remote-requests">
@@ -465,6 +469,7 @@ onMounted(async () => {
             <div class="row-actions">
               <button
                 type="button"
+                class="primary"
                 :disabled="busy"
                 @click="decide(row, 'approve')"
               >
@@ -484,7 +489,7 @@ onMounted(async () => {
       </section>
 
       <section
-        class="card"
+        class="card card--access"
         aria-labelledby="remote-access"
       >
         <h2 id="remote-access">
@@ -564,6 +569,7 @@ onMounted(async () => {
           </select>
           <button
             type="button"
+            class="primary"
             :disabled="busy || !selectedTeam"
             @click="runCommand"
           >
