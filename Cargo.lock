@@ -2868,8 +2868,8 @@ dependencies = [
 
 [[package]]
 name = "tiktools-plugin-api"
-version = "4.5.4"
-source = "git+https://github.com/nglmercer/TikTools-app?rev=8726471156544f02c61696e8258f0771b6de44ac#8726471156544f02c61696e8258f0771b6de44ac"
+version = "4.6.0"
+source = "git+https://github.com/nglmercer/TikTools-app?rev=172f9ebcc8deb236acecf5ea4681eaf26f371ad3#172f9ebcc8deb236acecf5ea4681eaf26f371ad3"
 dependencies = [
  "schemars",
  "semver",
@@ -2882,13 +2882,13 @@ dependencies = [
 
 [[package]]
 name = "tiktools-plugin-macros"
-version = "4.5.4"
-source = "git+https://github.com/nglmercer/TikTools-app?rev=8726471156544f02c61696e8258f0771b6de44ac#8726471156544f02c61696e8258f0771b6de44ac"
+version = "4.6.0"
+source = "git+https://github.com/nglmercer/TikTools-app?rev=172f9ebcc8deb236acecf5ea4681eaf26f371ad3#172f9ebcc8deb236acecf5ea4681eaf26f371ad3"
 
 [[package]]
 name = "tiktools-plugin-sdk"
-version = "4.5.4"
-source = "git+https://github.com/nglmercer/TikTools-app?rev=8726471156544f02c61696e8258f0771b6de44ac#8726471156544f02c61696e8258f0771b6de44ac"
+version = "4.6.0"
+source = "git+https://github.com/nglmercer/TikTools-app?rev=172f9ebcc8deb236acecf5ea4681eaf26f371ad3#172f9ebcc8deb236acecf5ea4681eaf26f371ad3"
 dependencies = [
  "serde",
  "serde_json",
@@ -2900,8 +2900,8 @@ dependencies = [
 
 [[package]]
 name = "tiktools-plugin-store"
-version = "4.5.4"
-source = "git+https://github.com/nglmercer/TikTools-app?rev=8726471156544f02c61696e8258f0771b6de44ac#8726471156544f02c61696e8258f0771b6de44ac"
+version = "4.6.0"
+source = "git+https://github.com/nglmercer/TikTools-app?rev=172f9ebcc8deb236acecf5ea4681eaf26f371ad3#172f9ebcc8deb236acecf5ea4681eaf26f371ad3"
 dependencies = [
  "serde",
  "serde_json",
