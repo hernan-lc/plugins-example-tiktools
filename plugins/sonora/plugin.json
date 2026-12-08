@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "sonora",
   "name": "Sonora",
   "version": "1.0.0",
@@ -172,6 +172,50 @@
       "category": "Sonora",
       "requiredCapabilities": ["sonora.control"],
       "fields": []
+    }
+  ],
+  "templates": [
+    {
+      "templateVersion": 1,
+      "id": "chat-command-queue",
+      "title": { "default": "Song request to Sonora queue" },
+      "description": { "default": "Viewers type !play <song> in chat; the best match is added to the Sonora queue after the tracks queued by hand." },
+      "icon": "music",
+      "params": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "title": { "default": "Command prefix" },
+            "default": "!play"
+          }
+        },
+        "required": ["command"]
+      },
+      "actions": [
+        {
+          "name": "Queue song in Sonora",
+          "typeId": "sonora.search-add",
+          "config": {
+            "text": "{{ event.data.comment }}",
+            "stripPrefix": "{{ params.command }}",
+            "kind": "song"
+          }
+        }
+      ],
+      "event": {
+        "name": "Sonora song request",
+        "trigger": "tiktok.chat",
+        "cooldownMs": 15000,
+        "cooldownScope": "user",
+        "filters": [
+          {
+            "path": "event.data.comment",
+            "operator": "starts-with",
+            "value": "{{ params.command }} "
+          }
+        ]
+      }
     }
   ]
 }

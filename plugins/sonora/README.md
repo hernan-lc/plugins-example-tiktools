@@ -35,6 +35,23 @@ also exposes queue/lyrics/provider reads, seek, volume, mute, shuffle, repeat,
 like, provider switching and link queueing; they are intentionally omitted
 here.
 
+## Rule template
+
+The manifest ships the **Song request to Sonora queue** automation template
+(schema v3), importable from the Automations gallery in one click. It wires a
+`tiktok.chat` trigger filtered to comments starting with a command prefix
+(default `!play`, configurable through the template's **Command prefix**
+parameter) to `sonora.search-add` with `text` set to `{{ event.data.comment }}`
+and `stripPrefix` set to the command — a comment like `!play Daft Punk` queues
+`Daft Punk`. The event carries a 15-second per-viewer cooldown so one viewer
+cannot flood the queue; tune or remove it in the event editor after applying.
+
+The same wiring done by hand is two records: an action of type
+`sonora.search-add` with the config above, plus an event with trigger
+`tiktok.chat`, a `starts-with` filter on `event.data.comment` for `!play `
+(note the trailing space, so bare `!play` and lookalikes such as `!playlist`
+do not fire) and the action in `actionIds`.
+
 ## Connection
 
 The socket is discovered in this order:
