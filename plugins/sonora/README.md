@@ -87,3 +87,18 @@ Refusals from Sonora are surfaced as readable action errors.
 ```bash
 cargo test -p tiktools-sonora-plugin
 ```
+
+## Chat command templates
+
+`templates.json` ships four ready automation rules: queue a song plus
+skip/pause/resume playback control. Import them into TikTools with the
+control CLI (inside the TikTools repo):
+
+```sh
+bun run tiktools template import plugins/sonora/templates.json --param command=play
+```
+
+Or import a single rule straight from the template gallery once the host
+learns to merge plugin-shipped templates (work in progress). Each rule
+matches the parsed `event.data.command` envelope field, so any chat
+prefix (`!`, `/`, `-`, `.`) triggers it.
