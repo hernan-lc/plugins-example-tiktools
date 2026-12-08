@@ -152,10 +152,12 @@
       "templateVersion": 1,
       "id": "pause-tts-while-speaking",
       "title": {
-        "default": "Pause TTS while you speak"
+        "default": "Pause TTS while you speak",
+        "i18key": "vad.template.pause-tts-while-speaking.title"
       },
       "description": {
-        "default": "Pauses local TTS playback whenever voice activity is detected on the microphone. Requires the tts plugin."
+        "default": "Pauses local TTS playback whenever voice activity is detected on the microphone. Requires the tts plugin.",
+        "i18key": "vad.template.pause-tts-while-speaking.description"
       },
       "icon": "microphone",
       "params": {
@@ -179,10 +181,12 @@
       "templateVersion": 1,
       "id": "resume-tts-on-silence",
       "title": {
-        "default": "Resume TTS on silence"
+        "default": "Resume TTS on silence",
+        "i18key": "vad.template.resume-tts-on-silence.title"
       },
       "description": {
-        "default": "Resumes local TTS playback when the microphone has been silent for a moment. Requires the tts plugin."
+        "default": "Resumes local TTS playback when the microphone has been silent for a moment. Requires the tts plugin.",
+        "i18key": "vad.template.resume-tts-on-silence.description"
       },
       "icon": "microphone",
       "params": {
@@ -202,5 +206,31 @@
         "filters": []
       }
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "vad.template.pause-tts-while-speaking.title": "Pause TTS while you speak",
+      "vad.template.pause-tts-while-speaking.description": "While your microphone detects voice, queued TTS playback pauses so you are never talking over it.",
+      "vad.template.resume-tts-on-silence.title": "Resume TTS on silence",
+      "vad.template.resume-tts-on-silence.description": "When your microphone goes quiet again, paused TTS playback resumes automatically."
+    },
+    "es": {
+      "vad.template.pause-tts-while-speaking.title": "Pausar TTS mientras hablas",
+      "vad.template.pause-tts-while-speaking.description": "Mientras tu micrófono detecta voz, la reproducción TTS en cola se pausa para que nunca hables encima.",
+      "vad.template.resume-tts-on-silence.title": "Reanudar TTS al hacer silencio",
+      "vad.template.resume-tts-on-silence.description": "Cuando tu micrófono vuelve a quedar en silencio, la reproducción TTS pausada se reanuda automáticamente."
+    },
+    "fr": {
+      "vad.template.pause-tts-while-speaking.title": "Pause du TTS quand vous parlez",
+      "vad.template.pause-tts-while-speaking.description": "Quand votre micro détecte la voix, la lecture TTS en file se met en pause pour ne pas parler par-dessus.",
+      "vad.template.resume-tts-on-silence.title": "Reprise du TTS au silence",
+      "vad.template.resume-tts-on-silence.description": "Quand votre micro redevient silencieux, la lecture TTS en pause reprend automatiquement."
+    },
+    "pt": {
+      "vad.template.pause-tts-while-speaking.title": "Pausar TTS enquanto você fala",
+      "vad.template.pause-tts-while-speaking.description": "Enquanto seu microfone detecta voz, a reprodução TTS em fila pausa para você nunca falar por cima.",
+      "vad.template.resume-tts-on-silence.title": "Retomar TTS no silêncio",
+      "vad.template.resume-tts-on-silence.description": "Quando seu microfone fica em silêncio de novo, a reprodução TTS pausada retoma automaticamente."
+    }
+  }
 }

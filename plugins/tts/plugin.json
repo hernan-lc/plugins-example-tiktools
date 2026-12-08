@@ -1128,10 +1128,12 @@
       "templateVersion": 1,
       "id": "chat-command-tts",
       "title": {
-        "default": "Chat command to local speech"
+        "default": "Chat command to local speech",
+        "i18key": "tts.template.chat-tts.title"
       },
       "description": {
-        "default": "Speak TikTok chat messages that start with a command prefix using the embedded local speech engine."
+        "default": "Speak TikTok chat messages that start with a command prefix using the embedded local speech engine.",
+        "i18key": "tts.template.chat-tts.description"
       },
       "icon": "voice",
       "params": {
@@ -1140,28 +1142,37 @@
           "command": {
             "type": "string",
             "title": {
-              "default": "Command prefix"
+              "default": "Command prefix",
+              "i18key": "tts.template.chat-tts.param.command.title"
             },
             "default": "!voice"
           },
           "voice": {
             "type": "string",
             "title": {
-              "default": "Voice"
+              "default": "Voice",
+              "i18key": "tts.template.chat-tts.param.voice.title"
             },
             "default": "F1"
           },
           "language": {
             "type": "string",
             "title": {
-              "default": "Language"
+              "default": "Language",
+              "i18key": "tts.template.chat-tts.param.language.title"
             },
             "default": "en"
           },
           "currency": {
             "type": "string",
-            "title": "Currency",
-            "description": "Optional ISO 4217 code (e.g. USD, MXN, EUR) used to verbalize ambiguous currency symbols like $50. Empty preserves the source text.",
+            "title": {
+              "default": "Currency",
+              "i18key": "tts.template.chat-tts.param.currency.title"
+            },
+            "description": {
+              "default": "Optional ISO 4217 code (e.g. USD, MXN, EUR) used to verbalize ambiguous currency symbols like $50. Empty preserves the source text.",
+              "i18key": "tts.template.chat-tts.param.currency.description"
+            },
             "maxLength": 3
           }
         },
@@ -1195,5 +1206,55 @@
         ]
       }
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "tts.template.chat-tts.title": "Chat command to local speech",
+      "tts.template.chat-tts.description": "Viewers type the command in chat followed by text; the message is spoken aloud locally with the chosen voice.",
+      "tts.template.chat-tts.param.command.title": "Command name",
+      "tts.template.chat-tts.param.command.description": "Bare command without prefix — viewers can type it with !, /, - or . in front.",
+      "tts.template.chat-tts.param.voice.title": "Voice",
+      "tts.template.chat-tts.param.voice.description": "Local TTS voice used to speak the messages.",
+      "tts.template.chat-tts.param.language.title": "Language",
+      "tts.template.chat-tts.param.language.description": "Language of the spoken messages.",
+      "tts.template.chat-tts.param.currency.title": "Currency",
+      "tts.template.chat-tts.param.currency.description": "Currency used when amounts are spoken."
+    },
+    "es": {
+      "tts.template.chat-tts.title": "Comando de chat para voz local",
+      "tts.template.chat-tts.description": "Los viewers escriben el comando seguido de texto en el chat; el mensaje se lee en voz alta localmente con la voz elegida.",
+      "tts.template.chat-tts.param.command.title": "Nombre del comando",
+      "tts.template.chat-tts.param.command.description": "Comando sin prefijo — los viewers pueden escribirlo con !, /, - o . delante.",
+      "tts.template.chat-tts.param.voice.title": "Voz",
+      "tts.template.chat-tts.param.voice.description": "Voz TTS local usada para leer los mensajes.",
+      "tts.template.chat-tts.param.language.title": "Idioma",
+      "tts.template.chat-tts.param.language.description": "Idioma de los mensajes leídos.",
+      "tts.template.chat-tts.param.currency.title": "Moneda",
+      "tts.template.chat-tts.param.currency.description": "Moneda usada cuando se leen cantidades."
+    },
+    "fr": {
+      "tts.template.chat-tts.title": "Commande chat pour la synthèse vocale locale",
+      "tts.template.chat-tts.description": "Les viewers tapent la commande suivie du texte dans le chat ; le message est lu à voix haute localement avec la voix choisie.",
+      "tts.template.chat-tts.param.command.title": "Nom de la commande",
+      "tts.template.chat-tts.param.command.description": "Commande sans préfixe — les viewers peuvent la taper avec !, /, - ou . devant.",
+      "tts.template.chat-tts.param.voice.title": "Voix",
+      "tts.template.chat-tts.param.voice.description": "Voix TTS locale utilisée pour lire les messages.",
+      "tts.template.chat-tts.param.language.title": "Langue",
+      "tts.template.chat-tts.param.language.description": "Langue des messages lus.",
+      "tts.template.chat-tts.param.currency.title": "Devise",
+      "tts.template.chat-tts.param.currency.description": "Devise utilisée lorsque des montants sont lus."
+    },
+    "pt": {
+      "tts.template.chat-tts.title": "Comando de chat para voz local",
+      "tts.template.chat-tts.description": "Os viewers escrevem o comando seguido de texto no chat; a mensagem é lida em voz alta localmente com a voz escolhida.",
+      "tts.template.chat-tts.param.command.title": "Nome do comando",
+      "tts.template.chat-tts.param.command.description": "Comando sem prefixo — os viewers podem digitá-lo com !, /, - ou . na frente.",
+      "tts.template.chat-tts.param.voice.title": "Voz",
+      "tts.template.chat-tts.param.voice.description": "Voz TTS local usada para ler as mensagens.",
+      "tts.template.chat-tts.param.language.title": "Idioma",
+      "tts.template.chat-tts.param.language.description": "Idioma das mensagens lidas.",
+      "tts.template.chat-tts.param.currency.title": "Moeda",
+      "tts.template.chat-tts.param.currency.description": "Moeda usada quando valores são lidos."
+    }
+  }
 }

@@ -291,10 +291,12 @@
       "templateVersion": 1,
       "id": "chat-command-queue",
       "title": {
-        "default": "Song request to Sonora queue"
+        "default": "Song request to Sonora queue",
+        "i18key": "sonora.templates.queue.title"
       },
       "description": {
-        "default": "Viewers type !play <song> in chat (any command prefix works); the best match is added to the Sonora queue after the tracks queued by hand."
+        "default": "Viewers type !play <song> in chat (any command prefix works); the best match is added to the Sonora queue after the tracks queued by hand.",
+        "i18key": "sonora.templates.queue.description"
       },
       "icon": "music",
       "params": {
@@ -303,11 +305,13 @@
           "command": {
             "type": "string",
             "title": {
-              "default": "Command name"
+              "default": "Command name",
+              "i18key": "sonora.templates.param.command.title"
             },
             "default": "play",
             "description": {
-              "default": "Bare command without prefix — viewers can type it with !, /, - or . in front."
+              "default": "Bare command without prefix — viewers can type it with !, /, - or . in front.",
+              "i18key": "sonora.templates.param.command.description"
             }
           }
         },
@@ -348,10 +352,12 @@
       "templateVersion": 1,
       "id": "chat-command-skip",
       "title": {
-        "default": "Chat command to Skip to next track in Sonora"
+        "default": "Chat command to Skip to next track in Sonora",
+        "i18key": "sonora.templates.skip.title"
       },
       "description": {
-        "default": "Viewers type the command in chat (any prefix works) to skip to the next track."
+        "default": "Viewers type the command in chat (any prefix works) to skip to the next track.",
+        "i18key": "sonora.templates.skip.description"
       },
       "icon": "music",
       "params": {
@@ -360,11 +366,13 @@
           "command": {
             "type": "string",
             "title": {
-              "default": "Command name"
+              "default": "Command name",
+              "i18key": "sonora.templates.param.command.title"
             },
             "default": "skip",
             "description": {
-              "default": "Bare command without prefix — viewers can type it with !, /, - or . in front."
+              "default": "Bare command without prefix — viewers can type it with !, /, - or . in front.",
+              "i18key": "sonora.templates.param.command.description"
             }
           }
         },
@@ -397,10 +405,12 @@
       "templateVersion": 1,
       "id": "chat-command-pause",
       "title": {
-        "default": "Chat command to Pause playback in Sonora"
+        "default": "Chat command to Pause playback in Sonora",
+        "i18key": "sonora.templates.pause.title"
       },
       "description": {
-        "default": "Viewers type the command in chat (any prefix works) to pause playback."
+        "default": "Viewers type the command in chat (any prefix works) to pause playback.",
+        "i18key": "sonora.templates.pause.description"
       },
       "icon": "music",
       "params": {
@@ -409,11 +419,13 @@
           "command": {
             "type": "string",
             "title": {
-              "default": "Command name"
+              "default": "Command name",
+              "i18key": "sonora.templates.param.command.title"
             },
             "default": "stop",
             "description": {
-              "default": "Bare command without prefix — viewers can type it with !, /, - or . in front."
+              "default": "Bare command without prefix — viewers can type it with !, /, - or . in front.",
+              "i18key": "sonora.templates.param.command.description"
             }
           }
         },
@@ -446,10 +458,12 @@
       "templateVersion": 1,
       "id": "chat-command-resume",
       "title": {
-        "default": "Chat command to Resume playback in Sonora"
+        "default": "Chat command to Resume playback in Sonora",
+        "i18key": "sonora.templates.resume.title"
       },
       "description": {
-        "default": "Viewers type the command in chat (any prefix works) to resume playback."
+        "default": "Viewers type the command in chat (any prefix works) to resume playback.",
+        "i18key": "sonora.templates.resume.description"
       },
       "icon": "music",
       "params": {
@@ -458,11 +472,13 @@
           "command": {
             "type": "string",
             "title": {
-              "default": "Command name"
+              "default": "Command name",
+              "i18key": "sonora.templates.param.command.title"
             },
             "default": "play",
             "description": {
-              "default": "Bare command without prefix — viewers can type it with !, /, - or . in front."
+              "default": "Bare command without prefix — viewers can type it with !, /, - or . in front.",
+              "i18key": "sonora.templates.param.command.description"
             }
           }
         },
@@ -491,5 +507,55 @@
         ]
       }
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "sonora.templates.queue.title": "Song request to Sonora queue",
+      "sonora.templates.queue.description": "Viewers type !play <song> in chat (any command prefix works); the best match is added to the Sonora queue after the tracks queued by hand.",
+      "sonora.templates.skip.title": "Chat command to Skip to next track in Sonora",
+      "sonora.templates.skip.description": "Viewers type the command in chat (any prefix works) to skip to the next track.",
+      "sonora.templates.pause.title": "Chat command to Pause playback in Sonora",
+      "sonora.templates.pause.description": "Viewers type the command in chat (any prefix works) to pause playback.",
+      "sonora.templates.resume.title": "Chat command to Resume playback in Sonora",
+      "sonora.templates.resume.description": "Viewers type the command in chat (any prefix works) to resume playback.",
+      "sonora.templates.param.command.title": "Command name",
+      "sonora.templates.param.command.description": "Bare command without prefix — viewers can type it with !, /, - or . in front."
+    },
+    "es": {
+      "sonora.templates.queue.title": "Petición de canciones a la cola de Sonora",
+      "sonora.templates.queue.description": "Los viewers escriben !play <canción> en el chat (vale cualquier prefijo); la mejor coincidencia se añade a la cola de Sonora tras los temas encolados a mano.",
+      "sonora.templates.skip.title": "Comando de chat para saltar a la siguiente pista en Sonora",
+      "sonora.templates.skip.description": "Los viewers escriben el comando en el chat (vale cualquier prefijo) para saltar a la siguiente pista.",
+      "sonora.templates.pause.title": "Comando de chat para pausar la reproducción en Sonora",
+      "sonora.templates.pause.description": "Los viewers escriben el comando en el chat (vale cualquier prefijo) para pausar la reproducción.",
+      "sonora.templates.resume.title": "Comando de chat para reanudar la reproducción en Sonora",
+      "sonora.templates.resume.description": "Los viewers escriben el comando en el chat (vale cualquier prefijo) para reanudar la reproducción.",
+      "sonora.templates.param.command.title": "Nombre del comando",
+      "sonora.templates.param.command.description": "Comando sin prefijo — los viewers pueden escribirlo con !, /, - o . delante."
+    },
+    "fr": {
+      "sonora.templates.queue.title": "Demande de titre dans la file Sonora",
+      "sonora.templates.queue.description": "Les viewers tapent !play <titre> dans le chat (tout préfixe fonctionne) ; la meilleure correspondance est ajoutée à la file Sonora après les titres ajoutés à la main.",
+      "sonora.templates.skip.title": "Commande chat pour passer au titre suivant dans Sonora",
+      "sonora.templates.skip.description": "Les viewers tapent la commande dans le chat (tout préfixe fonctionne) pour passer au titre suivant.",
+      "sonora.templates.pause.title": "Commande chat pour mettre la lecture en pause dans Sonora",
+      "sonora.templates.pause.description": "Les viewers tapent la commande dans le chat (tout préfixe fonctionne) pour mettre la lecture en pause.",
+      "sonora.templates.resume.title": "Commande chat pour reprendre la lecture dans Sonora",
+      "sonora.templates.resume.description": "Les viewers tapent la commande dans le chat (tout préfixe fonctionne) pour reprendre la lecture.",
+      "sonora.templates.param.command.title": "Nom de la commande",
+      "sonora.templates.param.command.description": "Commande sans préfixe — les viewers peuvent la taper avec !, /, - ou . devant."
+    },
+    "pt": {
+      "sonora.templates.queue.title": "Pedido de música para a fila do Sonora",
+      "sonora.templates.queue.description": "Os viewers escrevem !play <música> no chat (qualquer prefixo funciona); a melhor correspondência entra na fila do Sonora depois das faixas adicionadas à mão.",
+      "sonora.templates.skip.title": "Comando de chat para pular para a próxima faixa no Sonora",
+      "sonora.templates.skip.description": "Os viewers escrevem o comando no chat (qualquer prefixo funciona) para pular para a próxima faixa.",
+      "sonora.templates.pause.title": "Comando de chat para pausar a reprodução no Sonora",
+      "sonora.templates.pause.description": "Os viewers escrevem o comando no chat (qualquer prefixo funciona) para pausar a reprodução.",
+      "sonora.templates.resume.title": "Comando de chat para retomar a reprodução no Sonora",
+      "sonora.templates.resume.description": "Os viewers escrevem o comando no chat (qualquer prefixo funciona) para retomar a reprodução.",
+      "sonora.templates.param.command.title": "Nome do comando",
+      "sonora.templates.param.command.description": "Comando sem prefixo — os viewers podem digitá-lo com !, /, - ou . na frente."
+    }
+  }
 }
