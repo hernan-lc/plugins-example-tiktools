@@ -327,7 +327,7 @@
       ],
       "event": {
         "name": "Sonora song request",
-        "trigger": "tiktok.chat",
+        "trigger": "live.chat",
         "cooldownMs": 15000,
         "cooldownScope": "user",
         "filters": [
@@ -340,6 +340,153 @@
             "path": "event.data.args",
             "operator": "neq",
             "value": ""
+          }
+        ]
+      }
+    },
+    {
+      "templateVersion": 1,
+      "id": "chat-command-skip",
+      "title": {
+        "default": "Chat command to Skip to next track in Sonora"
+      },
+      "description": {
+        "default": "Viewers type the command in chat (any prefix works) to skip to the next track."
+      },
+      "icon": "music",
+      "params": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "title": {
+              "default": "Command name"
+            },
+            "default": "skip",
+            "description": {
+              "default": "Bare command without prefix — viewers can type it with !, /, - or . in front."
+            }
+          }
+        },
+        "required": [
+          "command"
+        ]
+      },
+      "actions": [
+        {
+          "name": "Skip to next track",
+          "typeId": "sonora.next",
+          "config": {}
+        }
+      ],
+      "event": {
+        "name": "Sonora skip command",
+        "trigger": "live.chat",
+        "cooldownMs": 3000,
+        "cooldownScope": "user",
+        "filters": [
+          {
+            "path": "event.data.command",
+            "operator": "eq",
+            "value": "{{ params.command }}"
+          }
+        ]
+      }
+    },
+    {
+      "templateVersion": 1,
+      "id": "chat-command-pause",
+      "title": {
+        "default": "Chat command to Pause playback in Sonora"
+      },
+      "description": {
+        "default": "Viewers type the command in chat (any prefix works) to pause playback."
+      },
+      "icon": "music",
+      "params": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "title": {
+              "default": "Command name"
+            },
+            "default": "stop",
+            "description": {
+              "default": "Bare command without prefix — viewers can type it with !, /, - or . in front."
+            }
+          }
+        },
+        "required": [
+          "command"
+        ]
+      },
+      "actions": [
+        {
+          "name": "Pause playback",
+          "typeId": "sonora.pause",
+          "config": {}
+        }
+      ],
+      "event": {
+        "name": "Sonora pause command",
+        "trigger": "live.chat",
+        "cooldownMs": 3000,
+        "cooldownScope": "user",
+        "filters": [
+          {
+            "path": "event.data.command",
+            "operator": "eq",
+            "value": "{{ params.command }}"
+          }
+        ]
+      }
+    },
+    {
+      "templateVersion": 1,
+      "id": "chat-command-resume",
+      "title": {
+        "default": "Chat command to Resume playback in Sonora"
+      },
+      "description": {
+        "default": "Viewers type the command in chat (any prefix works) to resume playback."
+      },
+      "icon": "music",
+      "params": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "title": {
+              "default": "Command name"
+            },
+            "default": "play",
+            "description": {
+              "default": "Bare command without prefix — viewers can type it with !, /, - or . in front."
+            }
+          }
+        },
+        "required": [
+          "command"
+        ]
+      },
+      "actions": [
+        {
+          "name": "Resume playback",
+          "typeId": "sonora.play",
+          "config": {}
+        }
+      ],
+      "event": {
+        "name": "Sonora resume command",
+        "trigger": "live.chat",
+        "cooldownMs": 3000,
+        "cooldownScope": "user",
+        "filters": [
+          {
+            "path": "event.data.command",
+            "operator": "eq",
+            "value": "{{ params.command }}"
           }
         ]
       }
