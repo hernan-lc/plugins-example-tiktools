@@ -2909,6 +2909,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tiktools-release-ort-extract"
+version = "0.1.0"
+dependencies = [
+ "lzma-rust2",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "tiktools-remote-control-plugin"
 version = "1.0.0"
 dependencies = [

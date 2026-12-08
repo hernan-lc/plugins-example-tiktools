@@ -1,11 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  cargoLockPackageVersions,
+  collectOrtFeatureSets,
+  hostRustTarget,
   humanSize,
+  ortAcceleratorFeaturesFromCargoToml,
+  parseOrtDistTable,
   pluginArgs,
   releaseCreateArgs,
   renderChecksums,
   renderNotes,
   resolveTikToolsRef,
+  selectOrtDistribution,
   sha256,
   validateTag,
 } from './lib.ts';
@@ -55,6 +61,88 @@ describe('pluginArgs', () => {
   test('rejects unsafe names', () => {
     expect(() => pluginArgs('a;b')).toThrow();
     expect(() => pluginArgs('--all')).toThrow();
+  });
+});
+
+describe('ONNX Runtime metadata and selection', () => {
+  const hash = (letter: string) => letter.repeat(64);
+  const linuxTarget = 'x86_64-unknown-linux-gnu';
+  const windowsTarget = 'x86_64-pc-windows-msvc';
+  const table = [
+    'target\tfeatures\turl\thash',
+    `${linuxTarget}\tnone\thttps://example.invalid/linux.tar.lzma2\t${hash('a')}`,
+    `${linuxTarget}\twebgpu\thttps://example.invalid/linux-webgpu.tar.lzma2\t${hash('b')}`,
+    `${windowsTarget}\tdirectml\thttps://example.invalid/windows-directml.tar.lzma2\t${hash('c')}`,
+    `${windowsTarget}\twebgpu\thttps://example.invalid/windows-webgpu.tar.lzma2\t${hash('d')}`,
+  ].join('\n');
+
+  test('parses only rows for the requested target', () => {
+    const rows = parseOrtDistTable(table, linuxTarget);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ target: linuxTarget, features: [], hash: hash('a') });
+    expect(rows[1]).toMatchObject({ features: ['webgpu'], hash: hash('b') });
+  });
+
+  test('rejects non-HTTPS URLs and malformed hashes', () => {
+    expect(() => parseOrtDistTable(`${linuxTarget}\tnone\thttp://example.invalid/x\t${hash('a')}`, linuxTarget)).toThrow();
+    expect(() => parseOrtDistTable(`${linuxTarget}\tnone\thttps://example.invalid/x\tabc`, linuxTarget)).toThrow();
+  });
+
+  test('reads accelerator features from inline and table dependencies', () => {
+    expect(ortAcceleratorFeaturesFromCargoToml('[dependencies]\nort = { version = "=2", features = ["ndarray"] }')).toEqual([]);
+    expect(ortAcceleratorFeaturesFromCargoToml('[dependencies]\nort = { version = "=2", features = ["ndarray", "webgpu"] }')).toEqual(['webgpu']);
+    expect(ortAcceleratorFeaturesFromCargoToml('[dependencies.ort]\nversion = "=2"\nfeatures = ["ndarray", "coreml"]\n\n[dev-dependencies]')).toEqual(['coreml']);
+    expect(ortAcceleratorFeaturesFromCargoToml('[dependencies]\nort = "=2"')).toEqual([]);
+    expect(ortAcceleratorFeaturesFromCargoToml('[dependencies]')).toBeNull();
+  });
+
+  test('collects one feature set per plugin shape', () => {
+    const sets = collectOrtFeatureSets([
+      '[dependencies]\nort = { version = "=2", features = ["ndarray"] }',
+      '[dependencies]\nort = { version = "=2", features = ["ndarray", "webgpu"] }',
+      '[dependencies]\nserde = "1"',
+    ]);
+    expect(sets).toEqual([[], ['webgpu']]);
+  });
+
+  test('CUDA inputs select the cuda13 distribution family like ort-sys', () => {
+    expect(ortAcceleratorFeaturesFromCargoToml('[dependencies]\nort = { version = "=2", features = ["cuda"] }')).toEqual(['cuda13']);
+    expect(ortAcceleratorFeaturesFromCargoToml('[dependencies]\nort = { version = "=2", features = ["tensorrt"] }')).toEqual(['cuda13', 'tensorrt']);
+  });
+
+  test('selects exact feature rows and mirrors the Windows directml fallback', () => {
+    const rows = parseOrtDistTable(table, windowsTarget);
+    expect(selectOrtDistribution(rows, []).hash).toBe(hash('c'));
+    expect(selectOrtDistribution(rows, ['webgpu']).hash).toBe(hash('d'));
+    expect(selectOrtDistribution(rows, ['directml']).hash).toBe(hash('c'));
+    expect(selectOrtDistribution([
+      { target: linuxTarget, features: ['cuda13', 'nvrtx', 'tensorrt'], url: 'https://example.invalid/cuda.tar.lzma2', hash: hash('e') },
+    ], ['cuda13', 'tensorrt']).hash).toBe(hash('e'));
+    expect(() => selectOrtDistribution(rows, ['coreml'])).toThrow();
+    expect(() => selectOrtDistribution([], [])).toThrow();
+  });
+
+  test('reads package versions from Cargo.lock', () => {
+    const lock = `[[package]]
+name = "ort"
+version = "2.0.0-rc.15"
+
+[[package]]
+name = "ort-sys"
+version = "2.0.0-rc.15"
+
+[[package]]
+name = "other"
+version = "1.0.0"
+`;
+    expect(cargoLockPackageVersions(lock, 'ort-sys')).toEqual(['2.0.0-rc.15']);
+    expect(cargoLockPackageVersions(lock, 'missing')).toEqual([]);
+  });
+
+  test('maps supported CI hosts to Rust target triples', () => {
+    expect(hostRustTarget('linux', 'x64')).toBe(linuxTarget);
+    expect(hostRustTarget('win32', 'x64')).toBe(windowsTarget);
+    expect(() => hostRustTarget('darwin', 'arm64')).toThrow();
   });
 });
 

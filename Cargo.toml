@@ -13,6 +13,7 @@ members = [
     "plugins/textintel",
     "plugins/moderation",
     "crates/tiktools-audio-rodio",
+    "scripts/release/ort-extract",
 ]
 resolver = "2"
 
@@ -27,4 +28,11 @@ unicode-segmentation = "1.13.3"
 [profile.release]
 lto = true
 codegen-units = 1
+
+[profile.ort-extract]
+inherits = "dev"
+opt-level = 3
+debug = false
+incremental = false
+strip = true
 

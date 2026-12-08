@@ -82,7 +82,7 @@ jobs:
     name: package (${{ matrix.platform }})
     needs: prepare
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -94,6 +94,11 @@ jobs:
             msvc_arch: x64
     env:
       RELEASE_CLI: ${{ github.workspace }}/plugins-example-tiktools/scripts/release/cli.ts
+      ORT_CACHE_DIR: ${{ github.workspace }}/ort-runtime-cache
+      ORT_DIST_CACHE: ${{ github.workspace }}/ort-dist-cache
+      ORT_DOWNLOAD_TIMEOUT_SECONDS: '90'
+      ORT_PREPARE_TIMEOUT_SECONDS: '300'
+      CARGO_INCREMENTAL: '0'
       # Sibling checkouts; TikTools resolves the plugin sources from here.
       TIKTOOLS_PLUGINS_REPO: ${{ github.workspace }}/plugins-example-tiktools
     steps:
@@ -148,9 +153,11 @@ jobs:
         with:
           arch: ${{ matrix.msvc_arch }}
 
-      - name: Cache cargo
+      - name: Restore cargo cache (Linux)
+        continue-on-error: true
+        id: cargo-cache-linux
         if: runner.os == 'Linux'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -161,9 +168,11 @@ jobs:
           restore-keys: |
             cargo-release-v2-${{ matrix.platform }}-
 
-      - name: Cache cargo
+      - name: Restore cargo cache (Windows)
+        continue-on-error: true
+        id: cargo-cache-windows
         if: runner.os == 'Windows'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             D:/c/registry
@@ -182,7 +191,31 @@ jobs:
         working-directory: TikTools-app
         run: bun ci
 
+      - name: Restore ONNX Runtime cache
+        continue-on-error: true
+        id: onnxruntime-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ort-dist-cache
+          key: onnxruntime-dist-v1-${{ matrix.platform }}-${{ hashFiles('plugins-example-tiktools/Cargo.lock', 'plugins-example-tiktools/plugins/**/Cargo.toml', 'plugins-example-tiktools/crates/**/Cargo.toml') }}
+          restore-keys: |
+            onnxruntime-dist-v1-${{ matrix.platform }}-
+
+      - name: Prefetch ONNX Runtime binaries
+        timeout-minutes: 10
+        run: bun "${{ env.RELEASE_CLI }}" prepare-ort
+
+      - name: Save ONNX Runtime cache
+        continue-on-error: true
+        if: always() && steps.onnxruntime-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ort-dist-cache
+          key: onnxruntime-dist-v1-${{ matrix.platform }}-${{ hashFiles('plugins-example-tiktools/Cargo.lock', 'plugins-example-tiktools/plugins/**/Cargo.toml', 'plugins-example-tiktools/crates/**/Cargo.toml') }}
+
       - name: Build and package plugins
+        id: build-plugins
+        timeout-minutes: 25
         working-directory: TikTools-app
         env:
           PLUGIN_ARGS: ${{ needs.prepare.outputs.plugin_args }}
@@ -205,6 +238,30 @@ jobs:
           path: out/*.plugin
           if-no-files-found: error
           retention-days: 7
+
+      - name: Save cargo cache (Linux)
+        continue-on-error: true
+        if: always() && runner.os == 'Linux' && steps.build-plugins.outcome != 'skipped' && steps.cargo-cache-linux.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            plugins-example-tiktools/target
+            TikTools-app/target
+          key: cargo-release-v2-${{ matrix.platform }}-${{ hashFiles('plugins-example-tiktools/Cargo.lock', 'TikTools-app/Cargo.lock') }}
+
+      - name: Save cargo cache (Windows)
+        continue-on-error: true
+        if: always() && runner.os == 'Windows' && steps.build-plugins.outcome != 'skipped' && steps.cargo-cache-windows.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            D:/c/registry
+            D:/c/git
+            plugins-example-tiktools/target
+            TikTools-app/target
+          key: cargo-release-v2-${{ matrix.platform }}-${{ hashFiles('plugins-example-tiktools/Cargo.lock', 'TikTools-app/Cargo.lock') }}
 
   publish:
     name: publish release

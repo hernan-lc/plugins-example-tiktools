@@ -38,6 +38,138 @@ export function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
+export type OrtDistribution = {
+  target: string;
+  features: string[];
+  url: string;
+  hash: string;
+};
+
+const ORT_ACCELERATOR_FEATURES = new Set([
+  'training',
+  'tensorrt',
+  'openvino',
+  'onednn',
+  'directml',
+  'nnapi',
+  'coreml',
+  'xnnpack',
+  'rocm',
+  'acl',
+  'armnn',
+  'tvm',
+  'migraphx',
+  'rknpu',
+  'vitis',
+  'cann',
+  'qnn',
+  'webgpu',
+  'azure',
+  'nvrtx',
+  'vsinpu',
+]);
+
+export function cargoLockPackageVersions(lock: string, packageName: string): string[] {
+  const versions = new Set<string>();
+  for (const block of lock.split('[[package]]').slice(1)) {
+    const name = /^name\s*=\s*"([^"]+)"/m.exec(block)?.[1];
+    const version = /^version\s*=\s*"([^"]+)"/m.exec(block)?.[1];
+    if (name === packageName && version) versions.add(version);
+  }
+  return [...versions].sort();
+}
+
+export function parseOrtDistTable(tsv: string, target: string): OrtDistribution[] {
+  const distributions: OrtDistribution[] = [];
+  for (const line of tsv.split(/\r?\n/)) {
+    if (!line || line.startsWith('#')) continue;
+    const columns = line.split('\t');
+    if (columns.length < 4 || columns[0] !== target) continue;
+    const [rowTarget, featureList, url, hash] = columns;
+    if (!/^https:\/\//.test(url)) throw new Error(`Unsafe ONNX Runtime distribution URL '${url}'`);
+    if (!/^[0-9a-f]{64}$/.test(hash)) throw new Error(`Invalid ONNX Runtime distribution hash '${hash}'`);
+    distributions.push({
+      target: rowTarget,
+      features: featureList === 'none' ? [] : featureList.split(',').filter(Boolean).sort(),
+      url,
+      hash,
+    });
+  }
+  return distributions;
+}
+
+export function hostRustTarget(platform = process.platform, arch = process.arch): string {
+  if (platform === 'linux' && arch === 'x64') return 'x86_64-unknown-linux-gnu';
+  if (platform === 'win32' && arch === 'x64') return 'x86_64-pc-windows-msvc';
+  throw new Error(`Unsupported ONNX Runtime prefetch host ${platform}/${arch}`);
+}
+
+function tomlArrayStrings(text: string): string[] {
+  return [...text.matchAll(/["']([^"']+)["']/g)].map((match) => match[1]);
+}
+
+function addOrtFeatures(text: string, output: Set<string>): void {
+  for (const match of text.matchAll(/features\s*=\s*\[([\s\S]*?)\]/g)) {
+    for (const feature of tomlArrayStrings(match[1])) {
+      if (ORT_ACCELERATOR_FEATURES.has(feature)) output.add(feature);
+      if (feature === 'cuda') output.add('cuda13');
+    }
+  }
+}
+
+export function ortAcceleratorFeaturesFromCargoToml(cargoToml: string): string[] | null {
+  const features = new Set<string>();
+  let foundOrt = false;
+
+  for (const match of cargoToml.matchAll(/^\s*ort\s*=\s*\{([\s\S]*?)\}/gm)) {
+    foundOrt = true;
+    addOrtFeatures(match[1], features);
+  }
+  if (/^\s*ort\s*=\s*["']/m.test(cargoToml)) foundOrt = true;
+
+  const tableStart = /^\[dependencies\.ort\]\s*$/m.exec(cargoToml);
+  if (tableStart) {
+    foundOrt = true;
+    const rest = cargoToml.slice(tableStart.index + tableStart[0].length);
+    const nextTable = /^\[/m.exec(rest);
+    addOrtFeatures(nextTable ? rest.slice(0, nextTable.index) : rest, features);
+  }
+
+  if (!foundOrt) return null;
+  if (features.has('tensorrt')) features.add('cuda13');
+  return [...features].sort();
+}
+
+export function collectOrtFeatureSets(cargoTomls: string[]): string[][] {
+  const sets = new Map<string, string[]>();
+  for (const cargoToml of cargoTomls) {
+    const features = ortAcceleratorFeaturesFromCargoToml(cargoToml);
+    if (features === null) continue;
+    sets.set(JSON.stringify(features), features);
+  }
+  return [...sets.values()].sort((a, b) => a.length - b.length || JSON.stringify(a).localeCompare(JSON.stringify(b)));
+}
+
+export function selectOrtDistribution(distributions: OrtDistribution[], features: string[]): OrtDistribution {
+  if (distributions.length === 0) throw new Error('No ONNX Runtime distributions are available for this target');
+  const wanted = new Set(features);
+  const scored = distributions.map((distribution) => ({
+    distribution,
+    common: distribution.features.filter((feature) => wanted.has(feature)).length,
+  })).sort((a, b) => b.common - a.common);
+
+  const exact = scored.find(({ distribution }) => {
+    const missing = distribution.features.filter((feature) => !wanted.has(feature)).length;
+    const extra = features.filter((feature) => !distribution.features.includes(feature)).length;
+    return missing + extra === 0;
+  });
+  if (exact) return exact.distribution;
+  if (scored[0].common !== features.length) {
+    throw new Error(`No ONNX Runtime distribution provides the requested features: ${features.join(',')}`);
+  }
+  return scored[0].distribution;
+}
+
 export type ReleaseFile = { name: string; size: number; sha256: string };
 
 export function humanSize(bytes: number): string {

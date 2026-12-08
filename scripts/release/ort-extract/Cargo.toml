@@ -1,0 +1,12 @@
+[package]
+name = "tiktools-release-ort-extract"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+lzma-rust2 = { version = "0.15", default-features = false, features = ["std", "optimization"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+lzma-rust2 = { version = "0.15", default-features = false, features = ["std", "optimization", "encoder"] }
