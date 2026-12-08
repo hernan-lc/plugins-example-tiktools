@@ -27,6 +27,22 @@ Plugin ids, action ids, versions and settings are unchanged from the
 TikTools tree they came from, so existing installations and saved settings keep
 working. Manifest repository URLs now point to this repository.
 
+## Manifest localization and automation templates
+
+Visible action and template text follows TikTools'
+`{ "default": "...", "i18key": "plugin.scoped.key" }` contract, with translated
+values in the manifest `translations` map. The first-party manifests currently carry
+English, Spanish, French and Portuguese; Japanese and Chinese entries should
+not be added or claimed without a native/CJK review. Keep action ids, field
+keys, option values and automation placeholders untranslated.
+
+Manifest `templates` are the preferred distribution path for ready-made rules:
+TikTools validates and namespaces them as `<pluginId>/<templateId>` and merges
+them into the automation template gallery while the plugin is installed,
+enabled and available. They do not become user-owned template copies, and
+they disappear from the next snapshot when the plugin is disabled or
+uninstalled.
+
 ## Build and test
 
 ```bash
