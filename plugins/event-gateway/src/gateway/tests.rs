@@ -142,6 +142,31 @@ fn widget_routes_cover_index_and_assets() {
 }
 
 #[test]
+fn widget_asset_segments_accept_the_cloud_overlay_and_overlay_hosts() {
+    use super::widgets::widget_asset_segments;
+    assert_eq!(
+        widget_asset_segments("/widgets/cloud-overlay/"),
+        Some(vec!["cloud-overlay".to_owned(), "index.html".to_owned()])
+    );
+    assert_eq!(
+        widget_asset_segments("/widgets/cloud-overlay/documents/draft.json"),
+        Some(vec![
+            "cloud-overlay".to_owned(),
+            "documents".to_owned(),
+            "draft.json".to_owned()
+        ])
+    );
+    assert_eq!(
+        widget_asset_segments("/widgets/overlay/"),
+        Some(vec!["overlay".to_owned(), "index.html".to_owned()])
+    );
+    assert_eq!(
+        widget_asset_segments("/widgets/cloud-overlay/../secret"),
+        None
+    );
+}
+
+#[test]
 fn widget_segments_map_names_to_index_and_reject_traversal() {
     use super::widgets::widget_asset_segments;
     assert_eq!(

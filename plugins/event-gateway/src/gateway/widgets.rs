@@ -48,7 +48,8 @@ pub(crate) fn is_widget_index(path: &str) -> bool {
 fn is_widget_name(name: &str) -> bool {
     matches!(
         name,
-        "follow" | "gift" | "chat" | "share" | "subscribe" | "likes" | "ranking"
+        "follow" | "gift" | "chat" | "share" | "subscribe" | "likes" | "ranking" | "overlay"
+            | "cloud-overlay"
     )
 }
 
