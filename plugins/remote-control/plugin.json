@@ -34,10 +34,12 @@
       "id": "tiktools.remote-control.test",
       "version": 1,
       "title": {
-        "default": "Test remote control"
+        "default": "Test remote control",
+        "i18key": "tiktools.remote-control.test.title"
       },
       "description": {
-        "default": "Checks the host call channel."
+        "default": "Checks the host call channel.",
+        "i18key": "tiktools.remote-control.test.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -47,10 +49,12 @@
       "id": "tiktools.remote-control.status",
       "version": 1,
       "title": {
-        "default": "Remote control status"
+        "default": "Remote control status",
+        "i18key": "tiktools.remote-control.status.title"
       },
       "description": {
-        "default": "Reports the Cloud state and this PC's relay link."
+        "default": "Reports the Cloud state and this PC's relay link.",
+        "i18key": "tiktools.remote-control.status.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -60,10 +64,12 @@
       "id": "tiktools.remote-control.host.start",
       "version": 1,
       "title": {
-        "default": "Start this PC's link"
+        "default": "Start this PC's link",
+        "i18key": "tiktools.remote-control.host.start.title"
       },
       "description": {
-        "default": "Starts this PC's outbound relay link for its team."
+        "default": "Starts this PC's outbound relay link for its team.",
+        "i18key": "tiktools.remote-control.host.start.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -73,10 +79,12 @@
       "id": "tiktools.remote-control.host.stop",
       "version": 1,
       "title": {
-        "default": "Stop this PC's link"
+        "default": "Stop this PC's link",
+        "i18key": "tiktools.remote-control.host.stop.title"
       },
       "description": {
-        "default": "Stops this PC's outbound relay link."
+        "default": "Stops this PC's outbound relay link.",
+        "i18key": "tiktools.remote-control.host.stop.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -86,10 +94,12 @@
       "id": "tiktools.remote-control.teams.list",
       "version": 1,
       "title": {
-        "default": "List teams"
+        "default": "List teams",
+        "i18key": "tiktools.remote-control.teams.list.title"
       },
       "description": {
-        "default": "Lists the remote-control teams of the signed-in account."
+        "default": "Lists the remote-control teams of the signed-in account.",
+        "i18key": "tiktools.remote-control.teams.list.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -99,10 +109,12 @@
       "id": "tiktools.remote-control.team.create",
       "version": 1,
       "title": {
-        "default": "Create team"
+        "default": "Create team",
+        "i18key": "tiktools.remote-control.team.create.title"
       },
       "description": {
-        "default": "Creates a remote-control team owned by the signed-in account."
+        "default": "Creates a remote-control team owned by the signed-in account.",
+        "i18key": "tiktools.remote-control.team.create.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -112,10 +124,12 @@
       "id": "tiktools.remote-control.device.enroll",
       "version": 1,
       "title": {
-        "default": "Enroll this PC"
+        "default": "Enroll this PC",
+        "i18key": "tiktools.remote-control.device.enroll.title"
       },
       "description": {
-        "default": "Enrolls this PC as a controller or as a team host."
+        "default": "Enrolls this PC as a controller or as a team host.",
+        "i18key": "tiktools.remote-control.device.enroll.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -125,10 +139,12 @@
       "id": "tiktools.remote-control.invitation.create",
       "version": 1,
       "title": {
-        "default": "Create invitation"
+        "default": "Create invitation",
+        "i18key": "tiktools.remote-control.invitation.create.title"
       },
       "description": {
-        "default": "Creates a single-use invitation for a team; the token is shown once."
+        "default": "Creates a single-use invitation for a team; the token is shown once.",
+        "i18key": "tiktools.remote-control.invitation.create.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -138,10 +154,12 @@
       "id": "tiktools.remote-control.requests.list",
       "version": 1,
       "title": {
-        "default": "List requests"
+        "default": "List requests",
+        "i18key": "tiktools.remote-control.requests.list.title"
       },
       "description": {
-        "default": "Lists join requests of a team."
+        "default": "Lists join requests of a team.",
+        "i18key": "tiktools.remote-control.requests.list.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -151,10 +169,12 @@
       "id": "tiktools.remote-control.requests.decide",
       "version": 1,
       "title": {
-        "default": "Decide a request"
+        "default": "Decide a request",
+        "i18key": "tiktools.remote-control.requests.decide.title"
       },
       "description": {
-        "default": "Approves or denies a join request."
+        "default": "Approves or denies a join request.",
+        "i18key": "tiktools.remote-control.requests.decide.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -164,10 +184,12 @@
       "id": "tiktools.remote-control.grants.list",
       "version": 1,
       "title": {
-        "default": "List access grants"
+        "default": "List access grants",
+        "i18key": "tiktools.remote-control.grants.list.title"
       },
       "description": {
-        "default": "Lists the access grants of a team."
+        "default": "Lists the access grants of a team.",
+        "i18key": "tiktools.remote-control.grants.list.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -177,10 +199,12 @@
       "id": "tiktools.remote-control.pairings.list",
       "version": 1,
       "title": {
-        "default": "List sessions"
+        "default": "List sessions",
+        "i18key": "tiktools.remote-control.pairings.list.title"
       },
       "description": {
-        "default": "Lists the controller sessions of a team."
+        "default": "Lists the controller sessions of a team.",
+        "i18key": "tiktools.remote-control.pairings.list.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -190,10 +214,12 @@
       "id": "tiktools.remote-control.grants.revoke",
       "version": 1,
       "title": {
-        "default": "Revoke access"
+        "default": "Revoke access",
+        "i18key": "tiktools.remote-control.grants.revoke.title"
       },
       "description": {
-        "default": "Revokes one access grant; the host records the owner audit."
+        "default": "Revokes one access grant; the host records the owner audit.",
+        "i18key": "tiktools.remote-control.grants.revoke.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -203,10 +229,12 @@
       "id": "tiktools.remote-control.command.run",
       "version": 1,
       "title": {
-        "default": "Run a read command"
+        "default": "Run a read command",
+        "i18key": "tiktools.remote-control.command.run.title"
       },
       "description": {
-        "default": "Sends one read command to a team through the relay and returns the host's answer."
+        "default": "Sends one read command to a team through the relay and returns the host's answer.",
+        "i18key": "tiktools.remote-control.command.run.description"
       },
       "requiredCapabilities": [
         "host.call"
@@ -255,5 +283,127 @@
         }
       ]
     }
-  ]
+  ],
+  "translations": {
+    "en": {
+      "tiktools.remote-control.test.title": "Test remote control",
+      "tiktools.remote-control.test.description": "Checks the host call channel.",
+      "tiktools.remote-control.status.title": "Remote control status",
+      "tiktools.remote-control.status.description": "Reports the Cloud state and this PC's relay link.",
+      "tiktools.remote-control.host.start.title": "Start this PC's link",
+      "tiktools.remote-control.host.start.description": "Starts this PC's outbound relay link for its team.",
+      "tiktools.remote-control.host.stop.title": "Stop this PC's link",
+      "tiktools.remote-control.host.stop.description": "Stops this PC's outbound relay link.",
+      "tiktools.remote-control.teams.list.title": "List teams",
+      "tiktools.remote-control.teams.list.description": "Lists the remote-control teams of the signed-in account.",
+      "tiktools.remote-control.team.create.title": "Create team",
+      "tiktools.remote-control.team.create.description": "Creates a remote-control team owned by the signed-in account.",
+      "tiktools.remote-control.device.enroll.title": "Enroll this PC",
+      "tiktools.remote-control.device.enroll.description": "Enrolls this PC as a controller or as a team host.",
+      "tiktools.remote-control.invitation.create.title": "Create invitation",
+      "tiktools.remote-control.invitation.create.description": "Creates a single-use invitation for a team; the token is shown once.",
+      "tiktools.remote-control.requests.list.title": "List requests",
+      "tiktools.remote-control.requests.list.description": "Lists join requests of a team.",
+      "tiktools.remote-control.requests.decide.title": "Decide a request",
+      "tiktools.remote-control.requests.decide.description": "Approves or denies a join request.",
+      "tiktools.remote-control.grants.list.title": "List access grants",
+      "tiktools.remote-control.grants.list.description": "Lists the access grants of a team.",
+      "tiktools.remote-control.pairings.list.title": "List sessions",
+      "tiktools.remote-control.pairings.list.description": "Lists the controller sessions of a team.",
+      "tiktools.remote-control.grants.revoke.title": "Revoke access",
+      "tiktools.remote-control.grants.revoke.description": "Revokes one access grant; the host records the owner audit.",
+      "tiktools.remote-control.command.run.title": "Run a read command",
+      "tiktools.remote-control.command.run.description": "Sends one read command to a team through the relay and returns the host's answer."
+    },
+    "es": {
+      "tiktools.remote-control.test.title": "Probar control remoto",
+      "tiktools.remote-control.test.description": "Comprueba el canal de llamada del anfitrión.",
+      "tiktools.remote-control.status.title": "Estado del control remoto",
+      "tiktools.remote-control.status.description": "Informa el estado de la nube y el enlace de retransmisión de esta PC.",
+      "tiktools.remote-control.host.start.title": "Iniciar el enlace de este PC",
+      "tiktools.remote-control.host.start.description": "Inicia el enlace de retransmisión saliente de esta PC para su equipo.",
+      "tiktools.remote-control.host.stop.title": "Detener el enlace de este PC",
+      "tiktools.remote-control.host.stop.description": "Detiene el enlace de retransmisión saliente de esta PC.",
+      "tiktools.remote-control.teams.list.title": "Listar equipos",
+      "tiktools.remote-control.teams.list.description": "Enumera los equipos de control remoto de la cuenta con sesión iniciada.",
+      "tiktools.remote-control.team.create.title": "Crear equipo",
+      "tiktools.remote-control.team.create.description": "Crea un equipo de control remoto perteneciente a la cuenta con sesión iniciada.",
+      "tiktools.remote-control.device.enroll.title": "Inscribir este PC",
+      "tiktools.remote-control.device.enroll.description": "Inscribe esta PC como controlador o como anfitrión del equipo.",
+      "tiktools.remote-control.invitation.create.title": "Crear invitación",
+      "tiktools.remote-control.invitation.create.description": "Crea una invitación de un solo uso para un equipo; el token se muestra una vez.",
+      "tiktools.remote-control.requests.list.title": "Listar solicitudes",
+      "tiktools.remote-control.requests.list.description": "Enumera las solicitudes de unión de un equipo.",
+      "tiktools.remote-control.requests.decide.title": "Decidir una solicitud",
+      "tiktools.remote-control.requests.decide.description": "Aprueba o rechaza una solicitud de unión.",
+      "tiktools.remote-control.grants.list.title": "Listar permisos de acceso",
+      "tiktools.remote-control.grants.list.description": "Enumera los permisos de acceso de un equipo.",
+      "tiktools.remote-control.pairings.list.title": "Listar sesiones",
+      "tiktools.remote-control.pairings.list.description": "Enumera las sesiones de controlador de un equipo.",
+      "tiktools.remote-control.grants.revoke.title": "Revocar acceso",
+      "tiktools.remote-control.grants.revoke.description": "Revoca un permiso de acceso; el host registra la auditoría del propietario.",
+      "tiktools.remote-control.command.run.title": "Ejecutar un comando de lectura",
+      "tiktools.remote-control.command.run.description": "Envía un comando de lectura a un equipo a través del relé y devuelve la respuesta del anfitrión."
+    },
+    "fr": {
+      "tiktools.remote-control.test.title": "Tester le contrôle à distance",
+      "tiktools.remote-control.test.description": "Vérifie le canal d'appel de l'hôte.",
+      "tiktools.remote-control.status.title": "État de la télécommande",
+      "tiktools.remote-control.status.description": "Signale l'état du Cloud et le lien de relais de ce PC.",
+      "tiktools.remote-control.host.start.title": "Démarrer le lien de ce PC",
+      "tiktools.remote-control.host.start.description": "Démarre la liaison de relais sortante de ce PC pour son équipe.",
+      "tiktools.remote-control.host.stop.title": "Arrêter le lien de ce PC",
+      "tiktools.remote-control.host.stop.description": "Arrête la liaison relais sortante de ce PC.",
+      "tiktools.remote-control.teams.list.title": "Lister les équipes",
+      "tiktools.remote-control.teams.list.description": "Liste les équipes de contrôle à distance du compte connecté.",
+      "tiktools.remote-control.team.create.title": "Créer une équipe",
+      "tiktools.remote-control.team.create.description": "Crée une équipe de contrôle à distance appartenant au compte connecté.",
+      "tiktools.remote-control.device.enroll.title": "Inscrire ce PC",
+      "tiktools.remote-control.device.enroll.description": "Inscrit ce PC en tant que contrôleur ou en tant qu'hôte d'équipe.",
+      "tiktools.remote-control.invitation.create.title": "Créer une invitation",
+      "tiktools.remote-control.invitation.create.description": "Crée une invitation à usage unique pour une équipe ; le jeton est affiché une fois.",
+      "tiktools.remote-control.requests.list.title": "Lister les demandes",
+      "tiktools.remote-control.requests.list.description": "Liste les demandes d’adhésion d’une équipe.",
+      "tiktools.remote-control.requests.decide.title": "Décider d'une demande",
+      "tiktools.remote-control.requests.decide.description": "Approuve ou refuse une demande d’adhésion.",
+      "tiktools.remote-control.grants.list.title": "Lister les autorisations d’accès",
+      "tiktools.remote-control.grants.list.description": "Liste les autorisations d’accès d’une équipe.",
+      "tiktools.remote-control.pairings.list.title": "Lister les sessions",
+      "tiktools.remote-control.pairings.list.description": "Répertorie les sessions de contrôleur d'une équipe.",
+      "tiktools.remote-control.grants.revoke.title": "Révoquer l'accès",
+      "tiktools.remote-control.grants.revoke.description": "Révoque une autorisation d’accès ; l’hôte enregistre l’audit du propriétaire.",
+      "tiktools.remote-control.command.run.title": "Exécutez une commande de lecture",
+      "tiktools.remote-control.command.run.description": "Envoie une commande de lecture à une équipe via le relais et renvoie la réponse de l'hôte."
+    },
+    "pt": {
+      "tiktools.remote-control.test.title": "Testar controle remoto",
+      "tiktools.remote-control.test.description": "Verifica o canal de chamada do host.",
+      "tiktools.remote-control.status.title": "Status do controle remoto",
+      "tiktools.remote-control.status.description": "Reporta o estado da nuvem e o link de retransmissão deste PC.",
+      "tiktools.remote-control.host.start.title": "Iniciar o link deste PC",
+      "tiktools.remote-control.host.start.description": "Inicia o link de retransmissão de saída deste PC para sua equipe.",
+      "tiktools.remote-control.host.stop.title": "Parar o link deste PC",
+      "tiktools.remote-control.host.stop.description": "Interrompe o link de retransmissão de saída deste PC.",
+      "tiktools.remote-control.teams.list.title": "Listar equipes",
+      "tiktools.remote-control.teams.list.description": "Lista as equipes de controle remoto da conta conectada.",
+      "tiktools.remote-control.team.create.title": "Criar equipe",
+      "tiktools.remote-control.team.create.description": "Cria uma equipe de controle remoto pertencente à conta conectada.",
+      "tiktools.remote-control.device.enroll.title": "Registrar este PC",
+      "tiktools.remote-control.device.enroll.description": "Registra este PC como controlador ou como host de equipe.",
+      "tiktools.remote-control.invitation.create.title": "Criar convite",
+      "tiktools.remote-control.invitation.create.description": "Cria um convite de uso único para uma equipe; O token é mostrado uma vez.",
+      "tiktools.remote-control.requests.list.title": "Listar solicitações",
+      "tiktools.remote-control.requests.list.description": "Lista as solicitações de entrada de uma equipe.",
+      "tiktools.remote-control.requests.decide.title": "Decidir um pedido",
+      "tiktools.remote-control.requests.decide.description": "Aprova ou recusa uma solicitação de entrada.",
+      "tiktools.remote-control.grants.list.title": "Listar permissões de acesso",
+      "tiktools.remote-control.grants.list.description": "Lista as permissões de acesso de uma equipe.",
+      "tiktools.remote-control.pairings.list.title": "Listar sessões",
+      "tiktools.remote-control.pairings.list.description": "Lista as sessões de controle de uma equipe.",
+      "tiktools.remote-control.grants.revoke.title": "Revogar acesso",
+      "tiktools.remote-control.grants.revoke.description": "Revoga uma permissão de acesso; o host registra a auditoria do proprietário.",
+      "tiktools.remote-control.command.run.title": "Executar um comando de leitura",
+      "tiktools.remote-control.command.run.description": "Envia um comando de leitura para uma equipe através do relé e retorna a resposta do host."
+    }
+  }
 }

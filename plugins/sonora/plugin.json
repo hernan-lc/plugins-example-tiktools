@@ -55,10 +55,12 @@
       "id": "sonora.search-play",
       "version": 1,
       "title": {
-        "default": "Sonora: Search and play"
+        "default": "Sonora: Search and play",
+        "i18key": "sonora.search-play.title"
       },
       "description": {
-        "default": "Search Sonora and play the best matching song, album, artist or playlist."
+        "default": "Search Sonora and play the best matching song, album, artist or playlist.",
+        "i18key": "sonora.search-play.description"
       },
       "tag": "sonora",
       "icon": "music",
@@ -70,32 +72,37 @@
         {
           "key": "text",
           "label": {
-            "default": "Search text"
+            "default": "Search text",
+            "i18key": "sonora.search-play.text.label"
           },
           "kind": "text",
           "value": "",
           "template": true,
           "placeholder": "Daft Punk",
           "hint": {
-            "default": "What to look for in Sonora. Event placeholders such as {{ event.data.comment }} are supported."
+            "default": "What to look for in Sonora. Event placeholders such as {{ event.data.comment }} are supported.",
+            "i18key": "sonora.search-play.text.hint"
           }
         },
         {
           "key": "stripPrefix",
           "label": {
-            "default": "Strip command prefix"
+            "default": "Strip command prefix",
+            "i18key": "sonora.search-play.stripPrefix.label"
           },
           "kind": "text",
           "value": "",
           "placeholder": "!play",
           "hint": {
-            "default": "Removed from the rendered search text, so a comment like `!play Daft Punk` searches for `Daft Punk` instead of the command."
+            "default": "Removed from the rendered search text, so a comment like `!play Daft Punk` searches for `Daft Punk` instead of the command.",
+            "i18key": "sonora.search-play.stripPrefix.hint"
           }
         },
         {
           "key": "kind",
           "label": {
-            "default": "Search in"
+            "default": "Search in",
+            "i18key": "sonora.search-play.kind.label"
           },
           "kind": "select",
           "value": "song",
@@ -103,25 +110,29 @@
             {
               "value": "song",
               "label": {
-                "default": "Song"
+                "default": "Song",
+                "i18key": "sonora.search-play.kind.song"
               }
             },
             {
               "value": "album",
               "label": {
-                "default": "Album"
+                "default": "Album",
+                "i18key": "sonora.search-play.kind.album"
               }
             },
             {
               "value": "artist",
               "label": {
-                "default": "Artist"
+                "default": "Artist",
+                "i18key": "sonora.search-play.kind.artist"
               }
             },
             {
               "value": "playlist",
               "label": {
-                "default": "Playlist"
+                "default": "Playlist",
+                "i18key": "sonora.search-play.kind.playlist"
               }
             }
           ]
@@ -132,10 +143,12 @@
       "id": "sonora.search-add",
       "version": 1,
       "title": {
-        "default": "Sonora: Search and add to queue"
+        "default": "Sonora: Search and add to queue",
+        "i18key": "sonora.search-add.title"
       },
       "description": {
-        "default": "Search Sonora and add the best matching song, album, artist or playlist to the queue."
+        "default": "Search Sonora and add the best matching song, album, artist or playlist to the queue.",
+        "i18key": "sonora.search-add.description"
       },
       "tag": "sonora",
       "icon": "music",
@@ -147,32 +160,37 @@
         {
           "key": "text",
           "label": {
-            "default": "Search text"
+            "default": "Search text",
+            "i18key": "sonora.search-add.text.label"
           },
           "kind": "text",
           "value": "",
           "template": true,
           "placeholder": "Daft Punk",
           "hint": {
-            "default": "What to look for in Sonora. Event placeholders such as {{ event.data.comment }} are supported."
+            "default": "What to look for in Sonora. Event placeholders such as {{ event.data.comment }} are supported.",
+            "i18key": "sonora.search-add.text.hint"
           }
         },
         {
           "key": "stripPrefix",
           "label": {
-            "default": "Strip command prefix"
+            "default": "Strip command prefix",
+            "i18key": "sonora.search-add.stripPrefix.label"
           },
           "kind": "text",
           "value": "",
           "placeholder": "!play",
           "hint": {
-            "default": "Removed from the rendered search text, so a comment like `!play Daft Punk` searches for `Daft Punk` instead of the command."
+            "default": "Removed from the rendered search text, so a comment like `!play Daft Punk` searches for `Daft Punk` instead of the command.",
+            "i18key": "sonora.search-add.stripPrefix.hint"
           }
         },
         {
           "key": "kind",
           "label": {
-            "default": "Search in"
+            "default": "Search in",
+            "i18key": "sonora.search-add.kind.label"
           },
           "kind": "select",
           "value": "song",
@@ -180,25 +198,29 @@
             {
               "value": "song",
               "label": {
-                "default": "Song"
+                "default": "Song",
+                "i18key": "sonora.search-add.kind.song"
               }
             },
             {
               "value": "album",
               "label": {
-                "default": "Album"
+                "default": "Album",
+                "i18key": "sonora.search-add.kind.album"
               }
             },
             {
               "value": "artist",
               "label": {
-                "default": "Artist"
+                "default": "Artist",
+                "i18key": "sonora.search-add.kind.artist"
               }
             },
             {
               "value": "playlist",
               "label": {
-                "default": "Playlist"
+                "default": "Playlist",
+                "i18key": "sonora.search-add.kind.playlist"
               }
             }
           ]
@@ -206,13 +228,15 @@
         {
           "key": "position",
           "label": {
-            "default": "Queue position"
+            "default": "Queue position",
+            "i18key": "sonora.search-add.position.label"
           },
           "kind": "number",
           "value": "",
           "min": 1,
           "hint": {
-            "default": "1 plays next, 2 leaves one upcoming track ahead. Leave empty to add after the tracks queued by hand."
+            "default": "1 plays next, 2 leaves one upcoming track ahead. Leave empty to add after the tracks queued by hand.",
+            "i18key": "sonora.search-add.position.hint"
           }
         }
       ]
@@ -221,10 +245,12 @@
       "id": "sonora.play",
       "version": 1,
       "title": {
-        "default": "Sonora: Play"
+        "default": "Sonora: Play",
+        "i18key": "sonora.play.title"
       },
       "description": {
-        "default": "Resume playback in Sonora."
+        "default": "Resume playback in Sonora.",
+        "i18key": "sonora.play.description"
       },
       "tag": "sonora",
       "icon": "play",
@@ -238,10 +264,12 @@
       "id": "sonora.pause",
       "version": 1,
       "title": {
-        "default": "Sonora: Pause"
+        "default": "Sonora: Pause",
+        "i18key": "sonora.pause.title"
       },
       "description": {
-        "default": "Pause playback in Sonora."
+        "default": "Pause playback in Sonora.",
+        "i18key": "sonora.pause.description"
       },
       "tag": "sonora",
       "icon": "pause",
@@ -255,10 +283,12 @@
       "id": "sonora.next",
       "version": 1,
       "title": {
-        "default": "Sonora: Next track"
+        "default": "Sonora: Next track",
+        "i18key": "sonora.next.title"
       },
       "description": {
-        "default": "Skip to the next track in Sonora."
+        "default": "Skip to the next track in Sonora.",
+        "i18key": "sonora.next.description"
       },
       "tag": "sonora",
       "icon": "skip-forward",
@@ -272,10 +302,12 @@
       "id": "sonora.previous",
       "version": 1,
       "title": {
-        "default": "Sonora: Previous track"
+        "default": "Sonora: Previous track",
+        "i18key": "sonora.previous.title"
       },
       "description": {
-        "default": "Return to the previous track in Sonora."
+        "default": "Return to the previous track in Sonora.",
+        "i18key": "sonora.previous.description"
       },
       "tag": "sonora",
       "icon": "skip-back",
@@ -519,7 +551,39 @@
       "sonora.templates.resume.title": "Chat command to Resume playback in Sonora",
       "sonora.templates.resume.description": "Viewers type the command in chat (any prefix works) to resume playback.",
       "sonora.templates.param.command.title": "Command name",
-      "sonora.templates.param.command.description": "Bare command without prefix — viewers can type it with !, /, - or . in front."
+      "sonora.templates.param.command.description": "Bare command without prefix — viewers can type it with !, /, - or . in front.",
+      "sonora.search-play.title": "Sonora: Search and play",
+      "sonora.search-play.description": "Search Sonora and play the best matching song, album, artist or playlist.",
+      "sonora.search-play.text.label": "Search text",
+      "sonora.search-play.text.hint": "What to look for in Sonora. Event placeholders such as {{ event.data.comment }} are supported.",
+      "sonora.search-play.stripPrefix.label": "Strip command prefix",
+      "sonora.search-play.stripPrefix.hint": "Removed from the rendered search text, so a comment like `!play Daft Punk` searches for `Daft Punk` instead of the command.",
+      "sonora.search-play.kind.label": "Search in",
+      "sonora.search-play.kind.song": "Song",
+      "sonora.search-play.kind.album": "Album",
+      "sonora.search-play.kind.artist": "Artist",
+      "sonora.search-play.kind.playlist": "Playlist",
+      "sonora.search-add.title": "Sonora: Search and add to queue",
+      "sonora.search-add.description": "Search Sonora and add the best matching song, album, artist or playlist to the queue.",
+      "sonora.search-add.text.label": "Search text",
+      "sonora.search-add.text.hint": "What to look for in Sonora. Event placeholders such as {{ event.data.comment }} are supported.",
+      "sonora.search-add.stripPrefix.label": "Strip command prefix",
+      "sonora.search-add.stripPrefix.hint": "Removed from the rendered search text, so a comment like `!play Daft Punk` searches for `Daft Punk` instead of the command.",
+      "sonora.search-add.kind.label": "Search in",
+      "sonora.search-add.kind.song": "Song",
+      "sonora.search-add.kind.album": "Album",
+      "sonora.search-add.kind.artist": "Artist",
+      "sonora.search-add.kind.playlist": "Playlist",
+      "sonora.search-add.position.label": "Queue position",
+      "sonora.search-add.position.hint": "1 plays next, 2 leaves one upcoming track ahead. Leave empty to add after the tracks queued by hand.",
+      "sonora.play.title": "Sonora: Play",
+      "sonora.play.description": "Resume playback in Sonora.",
+      "sonora.pause.title": "Sonora: Pause",
+      "sonora.pause.description": "Pause playback in Sonora.",
+      "sonora.next.title": "Sonora: Next track",
+      "sonora.next.description": "Skip to the next track in Sonora.",
+      "sonora.previous.title": "Sonora: Previous track",
+      "sonora.previous.description": "Return to the previous track in Sonora."
     },
     "es": {
       "sonora.templates.queue.title": "Petición de canciones a la cola de Sonora",
@@ -531,7 +595,39 @@
       "sonora.templates.resume.title": "Comando de chat para reanudar la reproducción en Sonora",
       "sonora.templates.resume.description": "Los viewers escriben el comando en el chat (vale cualquier prefijo) para reanudar la reproducción.",
       "sonora.templates.param.command.title": "Nombre del comando",
-      "sonora.templates.param.command.description": "Comando sin prefijo — los viewers pueden escribirlo con !, /, - o . delante."
+      "sonora.templates.param.command.description": "Comando sin prefijo — los viewers pueden escribirlo con !, /, - o . delante.",
+      "sonora.search-play.title": "Sonora: Buscar y reproducir",
+      "sonora.search-play.description": "Busca en Sonora y reproduce la canción, álbum, artista o lista de reproducción que mejor coincida.",
+      "sonora.search-play.text.label": "Buscar texto",
+      "sonora.search-play.text.hint": "Qué buscar en Sonora. Se admiten marcadores de posición para eventos como {{ event.data.comment }}.",
+      "sonora.search-play.stripPrefix.label": "Eliminar prefijo del comando",
+      "sonora.search-play.stripPrefix.hint": "Eliminado del texto de búsqueda renderizado, de modo que un comentario como `!play Daft Punk` busca `Daft Punk` en lugar del comando.",
+      "sonora.search-play.kind.label": "Buscar en",
+      "sonora.search-play.kind.song": "Canción",
+      "sonora.search-play.kind.album": "Álbum",
+      "sonora.search-play.kind.artist": "Artista",
+      "sonora.search-play.kind.playlist": "Lista de reproducción",
+      "sonora.search-add.title": "Sonora: Buscar y añadir a la cola",
+      "sonora.search-add.description": "Busque Sonora y agregue la canción, álbum, artista o lista de reproducción que mejor coincida a la cola.",
+      "sonora.search-add.text.label": "Buscar texto",
+      "sonora.search-add.text.hint": "Qué buscar en Sonora. Se admiten marcadores de posición para eventos como {{ event.data.comment }}.",
+      "sonora.search-add.stripPrefix.label": "Eliminar prefijo del comando",
+      "sonora.search-add.stripPrefix.hint": "Eliminado del texto de búsqueda renderizado, de modo que un comentario como `!play Daft Punk` busca `Daft Punk` en lugar del comando.",
+      "sonora.search-add.kind.label": "Buscar en",
+      "sonora.search-add.kind.song": "Canción",
+      "sonora.search-add.kind.album": "Álbum",
+      "sonora.search-add.kind.artist": "Artista",
+      "sonora.search-add.kind.playlist": "Lista de reproducción",
+      "sonora.search-add.position.label": "Posición en la cola",
+      "sonora.search-add.position.hint": "Lo siguiente toca uno, el 2 deja una pista por delante. Deja vacío para añadir después de que las pistas se hayan puesto en cola manualmente.",
+      "sonora.play.title": "Sonora: Reproducir",
+      "sonora.play.description": "Reanudar la reproducción en Sonora.",
+      "sonora.pause.title": "Sonora: Pausa",
+      "sonora.pause.description": "Pausa la reproducción en Sonora.",
+      "sonora.next.title": "Sonora: Siguiente pista",
+      "sonora.next.description": "Salta a la siguiente pista en Sonora.",
+      "sonora.previous.title": "Sonora: Pista anterior",
+      "sonora.previous.description": "Regreso al track anterior en Sonora."
     },
     "fr": {
       "sonora.templates.queue.title": "Demande de titre dans la file Sonora",
@@ -543,7 +639,39 @@
       "sonora.templates.resume.title": "Commande chat pour reprendre la lecture dans Sonora",
       "sonora.templates.resume.description": "Les viewers tapent la commande dans le chat (tout préfixe fonctionne) pour reprendre la lecture.",
       "sonora.templates.param.command.title": "Nom de la commande",
-      "sonora.templates.param.command.description": "Commande sans préfixe — les viewers peuvent la taper avec !, /, - ou . devant."
+      "sonora.templates.param.command.description": "Commande sans préfixe — les viewers peuvent la taper avec !, /, - ou . devant.",
+      "sonora.search-play.title": "Sonora : Rechercher et écouter",
+      "sonora.search-play.description": "Recherchez Sonora et écoutez la chanson, l'album, l'artiste ou la liste de lecture qui correspond le mieux.",
+      "sonora.search-play.text.label": "Rechercher le texte",
+      "sonora.search-play.text.hint": "À quoi rechercher dans Sonora. Les placeholders d’événements tels que {{ event.data.comment }} sont pris en charge.",
+      "sonora.search-play.stripPrefix.label": "Suppression du préfixe de commande",
+      "sonora.search-play.stripPrefix.hint": "Supprimé du texte de recherche affiché, de sorte qu’un commentaire comme `!play Daft Punk` recherche `Daft Punk` au lieu de la commande.",
+      "sonora.search-play.kind.label": "Rechercher dans",
+      "sonora.search-play.kind.song": "Chanson",
+      "sonora.search-play.kind.album": "Album",
+      "sonora.search-play.kind.artist": "Artiste",
+      "sonora.search-play.kind.playlist": "Playlist",
+      "sonora.search-add.title": "Sonora : Rechercher et ajouter à la file",
+      "sonora.search-add.description": "Recherchez Sonora et ajoutez la chanson, l'album, l'artiste ou la liste de lecture qui correspond le mieux à la file d'attente.",
+      "sonora.search-add.text.label": "Rechercher le texte",
+      "sonora.search-add.text.hint": "À quoi rechercher dans Sonora. Les placeholders d’événements tels que {{ event.data.comment }} sont pris en charge.",
+      "sonora.search-add.stripPrefix.label": "Suppression du préfixe de commande",
+      "sonora.search-add.stripPrefix.hint": "Supprimé du texte de recherche affiché, de sorte qu’un commentaire comme `!play Daft Punk` recherche `Daft Punk` au lieu de la commande.",
+      "sonora.search-add.kind.label": "Rechercher dans",
+      "sonora.search-add.kind.song": "Chanson",
+      "sonora.search-add.kind.album": "Album",
+      "sonora.search-add.kind.artist": "Artiste",
+      "sonora.search-add.kind.playlist": "Playlist",
+      "sonora.search-add.position.label": "Position de file d’attente",
+      "sonora.search-add.position.hint": "1 joue ensuite, 2 laisse un morceau à venir en avance. Laissez vide pour ajouter après les pistes mises en file d’attente à la main.",
+      "sonora.play.title": "Sonora : Lecture",
+      "sonora.play.description": "Reprenez la lecture dans Sonora.",
+      "sonora.pause.title": "Sonora : Pause",
+      "sonora.pause.description": "Suspendez la lecture dans Sonora.",
+      "sonora.next.title": "Sonora : Piste suivante",
+      "sonora.next.description": "Passez à la piste suivante à Sonora.",
+      "sonora.previous.title": "Sonora : morceau précédent",
+      "sonora.previous.description": "Revenez à la piste précédente dans Sonora."
     },
     "pt": {
       "sonora.templates.queue.title": "Pedido de música para a fila do Sonora",
@@ -555,7 +683,39 @@
       "sonora.templates.resume.title": "Comando de chat para retomar a reprodução no Sonora",
       "sonora.templates.resume.description": "Os viewers escrevem o comando no chat (qualquer prefixo funciona) para retomar a reprodução.",
       "sonora.templates.param.command.title": "Nome do comando",
-      "sonora.templates.param.command.description": "Comando sem prefixo — os viewers podem digitá-lo com !, /, - ou . na frente."
+      "sonora.templates.param.command.description": "Comando sem prefixo — os viewers podem digitá-lo com !, /, - ou . na frente.",
+      "sonora.search-play.title": "Sonora: Pesquisar e reproduzir",
+      "sonora.search-play.description": "Pesquise Sonora e toque a música, álbum, artista ou playlist que melhor correspondam.",
+      "sonora.search-play.text.label": "Pesquisar texto",
+      "sonora.search-play.text.hint": "O que procurar em Sonora. Itens temporários de evento como {{ event.data.comment }} são suportados.",
+      "sonora.search-play.stripPrefix.label": "Remover prefixo de comando",
+      "sonora.search-play.stripPrefix.hint": "Removido do texto de busca renderizado, de modo que um comentário como `!play Daft Punk` procure por `Daft Punk` em vez do comando.",
+      "sonora.search-play.kind.label": "Pesquisar em",
+      "sonora.search-play.kind.song": "Canção",
+      "sonora.search-play.kind.album": "Álbum",
+      "sonora.search-play.kind.artist": "Artista",
+      "sonora.search-play.kind.playlist": "Playlist",
+      "sonora.search-add.title": "Sonora: Pesquisar e adicionar à fila",
+      "sonora.search-add.description": "Pesquise Sonora e adicione a música, álbum, artista ou playlist que melhor corresponda à fila.",
+      "sonora.search-add.text.label": "Pesquisar texto",
+      "sonora.search-add.text.hint": "O que procurar em Sonora. Itens temporários de evento como {{ event.data.comment }} são suportados.",
+      "sonora.search-add.stripPrefix.label": "Remover prefixo de comando",
+      "sonora.search-add.stripPrefix.hint": "Removido do texto de busca renderizado, de modo que um comentário como `!play Daft Punk` procure por `Daft Punk` em vez do comando.",
+      "sonora.search-add.kind.label": "Pesquisar em",
+      "sonora.search-add.kind.song": "Canção",
+      "sonora.search-add.kind.album": "Álbum",
+      "sonora.search-add.kind.artist": "Artista",
+      "sonora.search-add.kind.playlist": "Playlist",
+      "sonora.search-add.position.label": "Posição na fila",
+      "sonora.search-add.position.hint": "1 toca em seguida, 2 deixa uma faixa que está por vir à frente. Deixe em branco para adicionar após as faixas colocadas em fila manualmente.",
+      "sonora.play.title": "Sonora: Reproduzir",
+      "sonora.play.description": "Retomar a reprodução em Sonora.",
+      "sonora.pause.title": "Sonora: Pausa",
+      "sonora.pause.description": "Pause a reprodução em Sonora.",
+      "sonora.next.title": "Sonora: Próxima faixa",
+      "sonora.next.description": "Pule para a próxima faixa em Sonora.",
+      "sonora.previous.title": "Sonora: Faixa anterior",
+      "sonora.previous.description": "Retorne à faixa anterior em Sonora."
     }
   }
 }

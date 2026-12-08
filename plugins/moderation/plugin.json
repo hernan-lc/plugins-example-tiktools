@@ -93,10 +93,12 @@
       "version": 1,
       "timeoutMs": 30000,
       "title": {
-        "default": "Prepare moderation model"
+        "default": "Prepare moderation model",
+        "i18key": "moderation.prepare.title"
       },
       "description": {
-        "default": "Download the verified d1-omni decision model files in the background; poll status for progress."
+        "default": "Download the verified d1-omni decision model files in the background; poll status for progress.",
+        "i18key": "moderation.prepare.description"
       },
       "tag": "moderation",
       "fields": []
@@ -106,10 +108,12 @@
       "version": 1,
       "timeoutMs": 10000,
       "title": {
-        "default": "Moderation model status"
+        "default": "Moderation model status",
+        "i18key": "moderation.status.title"
       },
       "description": {
-        "default": "Report download state, verified files and readiness of the moderation model."
+        "default": "Report download state, verified files and readiness of the moderation model.",
+        "i18key": "moderation.status.description"
       },
       "tag": "moderation",
       "fields": []
@@ -119,22 +123,26 @@
       "version": 1,
       "timeoutMs": 15000,
       "title": {
-        "default": "Classify moderation severity"
+        "default": "Classify moderation severity",
+        "i18key": "moderation.classify.title"
       },
       "description": {
-        "default": "Classify one text into low, medium or high moderation severity and return the full evidence."
+        "default": "Classify one text into low, medium or high moderation severity and return the full evidence.",
+        "i18key": "moderation.classify.description"
       },
       "tag": "moderation",
       "fields": [
         {
           "key": "text",
           "label": {
-            "default": "Text"
+            "default": "Text",
+            "i18key": "moderation.classify.text.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Template placeholders are resolved before the plugin receives the action."
+            "default": "Template placeholders are resolved before the plugin receives the action.",
+            "i18key": "moderation.classify.text.hint"
           }
         }
       ]
@@ -399,7 +407,15 @@
       "moderation.settings.presets.strict.hint": "Severidad media y alta suprimidas en todas partes.",
       "moderation.settings.options.none": "Sin supresión",
       "moderation.settings.options.tts": "Oculto del TTS",
-      "moderation.settings.options.feed-tts": "Oculto del feed y TTS"
+      "moderation.settings.options.feed-tts": "Oculto del feed y TTS",
+      "moderation.prepare.title": "Preparar modelo de moderación",
+      "moderation.prepare.description": "Descarga los archivos verificados del modelo de decisión d1-omni en segundo plano; consulta el estado para ver el progreso.",
+      "moderation.status.title": "Estado del modelo de moderación",
+      "moderation.status.description": "Informa el estado de descarga, los archivos verificados y la disponibilidad del modelo de moderación.",
+      "moderation.classify.title": "Clasificar la gravedad de la moderación",
+      "moderation.classify.description": "Clasifique un texto en gravedad de moderación baja, media o alta y devuelva la evidencia completa.",
+      "moderation.classify.text.label": "Texto",
+      "moderation.classify.text.hint": "Los marcadores de posición de la plantilla se resuelven antes de que el plugin reciba la acción."
     },
     "fr": {
       "moderation.settings.enabled.title": "Activée",
@@ -425,7 +441,15 @@
       "moderation.settings.presets.strict.hint": "Sévérité moyenne et haute supprimées partout.",
       "moderation.settings.options.none": "Aucune suppression",
       "moderation.settings.options.tts": "Masqué du TTS",
-      "moderation.settings.options.feed-tts": "Masqué du feed et du TTS"
+      "moderation.settings.options.feed-tts": "Masqué du feed et du TTS",
+      "moderation.prepare.title": "Préparer un modèle de modération",
+      "moderation.prepare.description": "Télécharge les fichiers vérifiés du modèle de décision d1-omni en arrière-plan ; consulte l’état pour suivre la progression.",
+      "moderation.status.title": "Statut du modèle de modération",
+      "moderation.status.description": "Indique l’état du téléchargement, les fichiers vérifiés et la disponibilité du modèle de modération.",
+      "moderation.classify.title": "Classer la gravité de la modération",
+      "moderation.classify.description": "Classez un texte selon une gravité de modération faible, moyenne ou élevée et renvoyez les preuves complètes.",
+      "moderation.classify.text.label": "Texte",
+      "moderation.classify.text.hint": "Les réserveurs de remplacement du modèle sont résolus avant que le plugin ne reçoive l’action."
     },
     "pt": {
       "moderation.settings.enabled.title": "Ativada",
@@ -451,7 +475,15 @@
       "moderation.settings.presets.strict.hint": "Severidade média e alta suprimidas em todo lugar.",
       "moderation.settings.options.none": "Sem supressão",
       "moderation.settings.options.tts": "Oculto do TTS",
-      "moderation.settings.options.feed-tts": "Oculto do feed e do TTS"
+      "moderation.settings.options.feed-tts": "Oculto do feed e do TTS",
+      "moderation.prepare.title": "Preparar modelo de moderação",
+      "moderation.prepare.description": "Baixa os arquivos verificados do modelo de decisão d1-omni em segundo plano; consulte o status para acompanhar o progresso.",
+      "moderation.status.title": "Status do modelo de moderação",
+      "moderation.status.description": "Informa o estado do download, os arquivos verificados e a prontidão do modelo de moderação.",
+      "moderation.classify.title": "Classificar a severidade da moderação",
+      "moderation.classify.description": "Classifique um texto em severidade de moderação baixa, média ou alta e devolva todas as evidências.",
+      "moderation.classify.text.label": "Texto",
+      "moderation.classify.text.hint": "Os marcadores de posição do template são resolvidos antes que o plugin receba a ação."
     },
     "ja": {
       "moderation.settings.enabled.title": "有効",
@@ -504,6 +536,16 @@
       "moderation.settings.options.none": "不抑制",
       "moderation.settings.options.tts": "对 TTS 隐藏",
       "moderation.settings.options.feed-tts": "对 feed 和 TTS 隐藏"
+    },
+    "en": {
+      "moderation.prepare.title": "Prepare moderation model",
+      "moderation.prepare.description": "Download the verified d1-omni decision model files in the background; poll status for progress.",
+      "moderation.status.title": "Moderation model status",
+      "moderation.status.description": "Report download state, verified files and readiness of the moderation model.",
+      "moderation.classify.title": "Classify moderation severity",
+      "moderation.classify.description": "Classify one text into low, medium or high moderation severity and return the full evidence.",
+      "moderation.classify.text.label": "Text",
+      "moderation.classify.text.hint": "Template placeholders are resolved before the plugin receives the action."
     }
   }
 }

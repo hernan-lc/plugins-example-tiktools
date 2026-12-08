@@ -152,10 +152,12 @@
       "version": 1,
       "timeoutMs": 180000,
       "title": {
-        "default": "Prepare local TTS"
+        "default": "Prepare local TTS",
+        "i18key": "tts.prepare.title"
       },
       "description": {
-        "default": "Download verified provider models on first use and load the selected provider in the plugin process."
+        "default": "Download verified provider models on first use and load the selected provider in the plugin process.",
+        "i18key": "tts.prepare.description"
       },
       "tag": "tts",
       "requiredCapabilities": [
@@ -165,7 +167,8 @@
         {
           "key": "provider",
           "label": {
-            "default": "Provider"
+            "default": "Provider",
+            "i18key": "tts.prepare.provider.label"
           },
           "kind": "select",
           "value": "supertonic",
@@ -185,7 +188,8 @@
       "version": 1,
       "timeoutMs": 10000,
       "title": {
-        "default": "Check local TTS status"
+        "default": "Check local TTS status",
+        "i18key": "tts.status.title"
       },
       "tag": "tts",
       "requiredCapabilities": [
@@ -195,7 +199,8 @@
         {
           "key": "provider",
           "label": {
-            "default": "Provider"
+            "default": "Provider",
+            "i18key": "tts.status.provider.label"
           },
           "kind": "select",
           "value": "supertonic",
@@ -215,10 +220,12 @@
       "version": 1,
       "timeoutMs": 180000,
       "title": {
-        "default": "Speak text locally"
+        "default": "Speak text locally",
+        "i18key": "tts.speak.title"
       },
       "description": {
-        "default": "Synthesize text with the embedded local engine and play the generated WAV through TikTools. `reverb-tts` requires a reference WAV and exact transcript."
+        "default": "Synthesize text with the embedded local engine and play the generated WAV through TikTools. `reverb-tts` requires a reference WAV and exact transcript.",
+        "i18key": "tts.speak.description"
       },
       "tag": "tts",
       "requiredCapabilities": [
@@ -229,7 +236,8 @@
         {
           "key": "provider",
           "label": {
-            "default": "Provider"
+            "default": "Provider",
+            "i18key": "tts.speak.provider.label"
           },
           "kind": "select",
           "value": "supertonic",
@@ -237,18 +245,21 @@
             {
               "value": "supertonic",
               "label": {
-                "default": "Supertonic preset voices"
+                "default": "Supertonic preset voices",
+                "i18key": "tts.speak.provider.supertonic"
               }
             },
             {
               "value": "reverb-tts",
               "label": {
-                "default": "Reverb-TTS voice cloning (non-commercial)"
+                "default": "Reverb-TTS voice cloning (non-commercial)",
+                "i18key": "tts.speak.provider.reverb-tts"
               }
             }
           ],
           "hint": {
-            "default": "Legacy fallback for bare voice values without a provider prefix. The voice picker already carries the provider."
+            "default": "Legacy fallback for bare voice values without a provider prefix. The voice picker already carries the provider.",
+            "i18key": "tts.speak.provider.hint"
           },
           "advanced": true,
           "showIf": {
@@ -262,54 +273,63 @@
         {
           "key": "text",
           "label": {
-            "default": "Text"
+            "default": "Text",
+            "i18key": "tts.speak.text.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Template placeholders are resolved before the plugin receives the action."
+            "default": "Template placeholders are resolved before the plugin receives the action.",
+            "i18key": "tts.speak.text.hint"
           }
         },
         {
           "key": "stripPrefix",
           "label": {
-            "default": "Command prefix to remove"
+            "default": "Command prefix to remove",
+            "i18key": "tts.speak.stripPrefix.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "For chat commands such as !voice. Leave empty for normal text."
+            "default": "For chat commands such as !voice. Leave empty for normal text.",
+            "i18key": "tts.speak.stripPrefix.hint"
           },
           "advanced": true
         },
         {
           "key": "voice",
           "label": {
-            "default": "Voice"
+            "default": "Voice",
+            "i18key": "tts.speak.voice.label"
           },
           "kind": "select",
           "value": "",
           "optionsFrom": "plugin-action-options:tts.speak:voice",
           "hint": {
-            "default": "Voices load live from the plugin: Supertonic presets and every stored Reverb-TTS reference. Empty uses the plugin default."
+            "default": "Voices load live from the plugin: Supertonic presets and every stored Reverb-TTS reference. Empty uses the plugin default.",
+            "i18key": "tts.speak.voice.hint"
           }
         },
         {
           "key": "language",
           "label": {
-            "default": "Language"
+            "default": "Language",
+            "i18key": "tts.speak.language.label"
           },
           "kind": "text",
           "value": "en",
           "hint": {
-            "default": "Examples: en, es, pt, fr, de, ja, ko."
+            "default": "Examples: en, es, pt, fr, de, ja, ko.",
+            "i18key": "tts.speak.language.hint"
           },
           "advanced": true
         },
         {
           "key": "volume",
           "label": {
-            "default": "Volume"
+            "default": "Volume",
+            "i18key": "tts.speak.volume.label"
           },
           "kind": "range",
           "value": "1",
@@ -320,7 +340,8 @@
         {
           "key": "overlap",
           "label": {
-            "default": "If speech is already playing"
+            "default": "If speech is already playing",
+            "i18key": "tts.speak.overlap.label"
           },
           "kind": "select",
           "value": "allow",
@@ -328,19 +349,22 @@
             {
               "value": "allow",
               "label": {
-                "default": "Allow overlap"
+                "default": "Allow overlap",
+                "i18key": "tts.speak.overlap.allow"
               }
             },
             {
               "value": "restart",
               "label": {
-                "default": "Restart current audio"
+                "default": "Restart current audio",
+                "i18key": "tts.speak.overlap.restart"
               }
             },
             {
               "value": "drop",
               "label": {
-                "default": "Drop new speech"
+                "default": "Drop new speech",
+                "i18key": "tts.speak.overlap.drop"
               }
             }
           ]
@@ -348,7 +372,8 @@
         {
           "key": "inferenceSteps",
           "label": {
-            "default": "Inference steps"
+            "default": "Inference steps",
+            "i18key": "tts.speak.inferenceSteps.label"
           },
           "kind": "number",
           "value": "5",
@@ -360,12 +385,14 @@
         {
           "key": "reference",
           "label": {
-            "default": "Voice reference (Reverb-TTS)"
+            "default": "Voice reference (Reverb-TTS)",
+            "i18key": "tts.speak.reference.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Optional explicit reverb-tts voice reference override. The voice picker already embeds the reference; this only wins when both are set."
+            "default": "Optional explicit reverb-tts voice reference override. The voice picker already embeds the reference; this only wins when both are set.",
+            "i18key": "tts.speak.reference.hint"
           },
           "advanced": true,
           "showIf": {
@@ -378,12 +405,14 @@
         {
           "key": "seed",
           "label": {
-            "default": "Random seed"
+            "default": "Random seed",
+            "i18key": "tts.speak.seed.label"
           },
           "kind": "number",
           "value": "",
           "hint": {
-            "default": "Optional reproducibility seed for reverb-tts."
+            "default": "Optional reproducibility seed for reverb-tts.",
+            "i18key": "tts.speak.seed.hint"
           },
           "advanced": true
         }
@@ -401,10 +430,12 @@
       "version": 1,
       "timeoutMs": 180000,
       "title": {
-        "default": "Play audio locally"
+        "default": "Play audio locally",
+        "i18key": "tts.audio-play.title"
       },
       "description": {
-        "default": "Play a local audio file through the plugin output device. Used as the fallback audio.play provider so this package is self-contained."
+        "default": "Play a local audio file through the plugin output device. Used as the fallback audio.play provider so this package is self-contained.",
+        "i18key": "tts.audio-play.description"
       },
       "tag": "audio",
       "requiredCapabilities": [
@@ -414,7 +445,8 @@
         {
           "key": "fileRef",
           "label": {
-            "default": "Audio file"
+            "default": "Audio file",
+            "i18key": "tts.audio-play.fileRef.label"
           },
           "kind": "media",
           "value": ""
@@ -422,7 +454,8 @@
         {
           "key": "volume",
           "label": {
-            "default": "Volume"
+            "default": "Volume",
+            "i18key": "tts.audio-play.volume.label"
           },
           "kind": "range",
           "value": "1",
@@ -433,7 +466,8 @@
         {
           "key": "overlap",
           "label": {
-            "default": "If already playing"
+            "default": "If already playing",
+            "i18key": "tts.audio-play.overlap.label"
           },
           "kind": "select",
           "value": "allow",
@@ -456,10 +490,12 @@
       "version": 1,
       "timeoutMs": 180000,
       "title": {
-        "default": "Download audio"
+        "default": "Download audio",
+        "i18key": "tts.audio-download.title"
       },
       "description": {
-        "default": "Download a direct HTTP(S) audio file into the plugin data directory."
+        "default": "Download a direct HTTP(S) audio file into the plugin data directory.",
+        "i18key": "tts.audio-download.description"
       },
       "tag": "audio",
       "requiredCapabilities": [
@@ -469,12 +505,14 @@
         {
           "key": "url",
           "label": {
-            "default": "Direct audio URL"
+            "default": "Direct audio URL",
+            "i18key": "tts.audio-download.url.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "HTTP(S) direct media URL to an audio file."
+            "default": "HTTP(S) direct media URL to an audio file.",
+            "i18key": "tts.audio-download.url.hint"
           }
         }
       ]
@@ -484,10 +522,12 @@
       "version": 1,
       "timeoutMs": 180000,
       "title": {
-        "default": "Convert audio to reference WAV"
+        "default": "Convert audio to reference WAV",
+        "i18key": "tts.audio-convert.title"
       },
       "description": {
-        "default": "Decode a local or direct-url audio file, trim it, mix it to mono, and write a 24 kHz PCM WAV suitable for Reverb-TTS."
+        "default": "Decode a local or direct-url audio file, trim it, mix it to mono, and write a 24 kHz PCM WAV suitable for Reverb-TTS.",
+        "i18key": "tts.audio-convert.description"
       },
       "tag": "audio",
       "requiredCapabilities": [
@@ -497,45 +537,53 @@
         {
           "key": "url",
           "label": {
-            "default": "Direct audio URL"
+            "default": "Direct audio URL",
+            "i18key": "tts.audio-convert.url.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "HTTP(S) direct media URL. Use either url or path."
+            "default": "HTTP(S) direct media URL. Use either url or path.",
+            "i18key": "tts.audio-convert.url.hint"
           }
         },
         {
           "key": "path",
           "label": {
-            "default": "Local audio path"
+            "default": "Local audio path",
+            "i18key": "tts.audio-convert.path.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Use either path or url."
+            "default": "Use either path or url.",
+            "i18key": "tts.audio-convert.path.hint"
           }
         },
         {
           "key": "startSeconds",
           "label": {
-            "default": "Start seconds"
+            "default": "Start seconds",
+            "i18key": "tts.audio-convert.startSeconds.label"
           },
           "kind": "number",
           "value": "0",
           "hint": {
-            "default": "Optional trim start in seconds."
+            "default": "Optional trim start in seconds.",
+            "i18key": "tts.audio-convert.startSeconds.hint"
           }
         },
         {
           "key": "durationSeconds",
           "label": {
-            "default": "Duration seconds"
+            "default": "Duration seconds",
+            "i18key": "tts.audio-convert.durationSeconds.label"
           },
           "kind": "number",
           "value": "",
           "hint": {
-            "default": "Optional trim duration; references must end at 2-30 seconds."
+            "default": "Optional trim duration; references must end at 2-30 seconds.",
+            "i18key": "tts.audio-convert.durationSeconds.hint"
           }
         }
       ]
@@ -545,10 +593,12 @@
       "version": 1,
       "timeoutMs": 180000,
       "title": {
-        "default": "Prepare local ASR"
+        "default": "Prepare local ASR",
+        "i18key": "tts.asr-prepare.title"
       },
       "description": {
-        "default": "Download the verified Fluid Speech Pro model and load it in the plugin process."
+        "default": "Download the verified Fluid Speech Pro model and load it in the plugin process.",
+        "i18key": "tts.asr-prepare.description"
       },
       "tag": "asr",
       "requiredCapabilities": [
@@ -561,7 +611,8 @@
       "version": 1,
       "timeoutMs": 10000,
       "title": {
-        "default": "Check local ASR status"
+        "default": "Check local ASR status",
+        "i18key": "tts.asr-status.title"
       },
       "tag": "asr",
       "requiredCapabilities": [
@@ -574,10 +625,12 @@
       "version": 1,
       "timeoutMs": 180000,
       "title": {
-        "default": "Transcribe WAV locally"
+        "default": "Transcribe WAV locally",
+        "i18key": "tts.asr-transcribe.title"
       },
       "description": {
-        "default": "Transcribe a mono or stereo WAV of up to 30 seconds with Fluid Speech Pro."
+        "default": "Transcribe a mono or stereo WAV of up to 30 seconds with Fluid Speech Pro.",
+        "i18key": "tts.asr-transcribe.description"
       },
       "tag": "asr",
       "requiredCapabilities": [
@@ -587,7 +640,8 @@
         {
           "key": "path",
           "label": {
-            "default": "WAV path"
+            "default": "WAV path",
+            "i18key": "tts.asr-transcribe.path.label"
           },
           "kind": "text",
           "value": ""
@@ -595,12 +649,14 @@
         {
           "key": "language",
           "label": {
-            "default": "Language hint"
+            "default": "Language hint",
+            "i18key": "tts.asr-transcribe.language.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Optional base language such as es or en; auto when empty."
+            "default": "Optional base language such as es or en; auto when empty.",
+            "i18key": "tts.asr-transcribe.language.hint"
           }
         }
       ]
@@ -610,10 +666,12 @@
       "version": 1,
       "timeoutMs": 180000,
       "title": {
-        "default": "Prepare voice reference"
+        "default": "Prepare voice reference",
+        "i18key": "tts.reference-prepare.title"
       },
       "description": {
-        "default": "Download or decode audio, convert it to a 2-30 second reference WAV, transcribe it locally, and return ready-to-use reverb-tts speak parameters."
+        "default": "Download or decode audio, convert it to a 2-30 second reference WAV, transcribe it locally, and return ready-to-use reverb-tts speak parameters.",
+        "i18key": "tts.reference-prepare.description"
       },
       "tag": "asr",
       "requiredCapabilities": [
@@ -623,56 +681,66 @@
         {
           "key": "url",
           "label": {
-            "default": "Direct audio URL"
+            "default": "Direct audio URL",
+            "i18key": "tts.reference-prepare.url.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "HTTP(S) direct media URL. Use either url or path."
+            "default": "HTTP(S) direct media URL. Use either url or path.",
+            "i18key": "tts.reference-prepare.url.hint"
           }
         },
         {
           "key": "path",
           "label": {
-            "default": "Local audio path"
+            "default": "Local audio path",
+            "i18key": "tts.reference-prepare.path.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Use either path or url."
+            "default": "Use either path or url.",
+            "i18key": "tts.reference-prepare.path.hint"
           }
         },
         {
           "key": "startSeconds",
           "label": {
-            "default": "Start seconds"
+            "default": "Start seconds",
+            "i18key": "tts.reference-prepare.startSeconds.label"
           },
           "kind": "number",
           "value": "0",
           "hint": {
-            "default": "Optional trim start in seconds."
+            "default": "Optional trim start in seconds.",
+            "i18key": "tts.reference-prepare.startSeconds.hint"
           }
         },
         {
           "key": "durationSeconds",
           "label": {
-            "default": "Duration seconds"
+            "default": "Duration seconds",
+            "i18key": "tts.reference-prepare.durationSeconds.label"
           },
           "kind": "number",
           "value": "",
           "hint": {
-            "default": "Optional trim duration; references must end at 2-30 seconds."
+            "default": "Optional trim duration; references must end at 2-30 seconds.",
+            "i18key": "tts.reference-prepare.durationSeconds.hint"
           }
         },
         {
           "key": "language",
           "label": {
-            "default": "Language hint"
+            "default": "Language hint",
+            "i18key": "tts.reference-prepare.language.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Optional ASR language hint such as es or en."
+            "default": "Optional ASR language hint such as es or en.",
+            "i18key": "tts.reference-prepare.language.hint"
           }
         }
       ]
@@ -682,10 +750,12 @@
       "version": 1,
       "timeoutMs": 10000,
       "title": {
-        "default": "TTS doctor"
+        "default": "TTS doctor",
+        "i18key": "tts.doctor.title"
       },
       "description": {
-        "default": "Report provider/ASR readiness, cached models, available references, and suggested next steps."
+        "default": "Report provider/ASR readiness, cached models, available references, and suggested next steps.",
+        "i18key": "tts.doctor.description"
       },
       "tag": "tts",
       "requiredCapabilities": [
@@ -698,10 +768,12 @@
       "version": 1,
       "timeoutMs": 180000,
       "title": {
-        "default": "Voice quickstart"
+        "default": "Voice quickstart",
+        "i18key": "tts.quickstart.title"
       },
       "description": {
-        "default": "Prepare ASR if needed, convert/transcribe a reference, load Reverb-TTS, and synthesize a first cloned-voice sample. Returns ready-to-copy speak parameters. First runs may time out while large models download in the background; re-run the command to continue."
+        "default": "Prepare ASR if needed, convert/transcribe a reference, load Reverb-TTS, and synthesize a first cloned-voice sample. Returns ready-to-copy speak parameters. First runs may time out while large models download in the background; re-run the command to continue.",
+        "i18key": "tts.quickstart.description"
       },
       "tag": "tts",
       "requiredCapabilities": [
@@ -711,84 +783,99 @@
         {
           "key": "url",
           "label": {
-            "default": "Direct audio URL"
+            "default": "Direct audio URL",
+            "i18key": "tts.quickstart.url.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "HTTP(S) direct media URL. Use either url or path."
+            "default": "HTTP(S) direct media URL. Use either url or path.",
+            "i18key": "tts.quickstart.url.hint"
           }
         },
         {
           "key": "path",
           "label": {
-            "default": "Local audio path"
+            "default": "Local audio path",
+            "i18key": "tts.quickstart.path.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Use either path or url."
+            "default": "Use either path or url.",
+            "i18key": "tts.quickstart.path.hint"
           }
         },
         {
           "key": "startSeconds",
           "label": {
-            "default": "Start seconds"
+            "default": "Start seconds",
+            "i18key": "tts.quickstart.startSeconds.label"
           },
           "kind": "number",
           "value": "0",
           "hint": {
-            "default": "Optional trim start in seconds."
+            "default": "Optional trim start in seconds.",
+            "i18key": "tts.quickstart.startSeconds.hint"
           }
         },
         {
           "key": "durationSeconds",
           "label": {
-            "default": "Duration seconds"
+            "default": "Duration seconds",
+            "i18key": "tts.quickstart.durationSeconds.label"
           },
           "kind": "number",
           "value": "",
           "hint": {
-            "default": "Optional trim duration; references must end at 2-30 seconds."
+            "default": "Optional trim duration; references must end at 2-30 seconds.",
+            "i18key": "tts.quickstart.durationSeconds.hint"
           }
         },
         {
           "key": "language",
           "label": {
-            "default": "Language hint"
+            "default": "Language hint",
+            "i18key": "tts.quickstart.language.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Optional ASR language hint such as es or en."
+            "default": "Optional ASR language hint such as es or en.",
+            "i18key": "tts.quickstart.language.hint"
           }
         },
         {
           "key": "text",
           "label": {
-            "default": "Test text"
+            "default": "Test text",
+            "i18key": "tts.quickstart.text.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Text spoken with the cloned voice; a default English sample is used when empty."
+            "default": "Text spoken with the cloned voice; a default English sample is used when empty.",
+            "i18key": "tts.quickstart.text.hint"
           }
         },
         {
           "key": "inferenceSteps",
           "label": {
-            "default": "Inference steps"
+            "default": "Inference steps",
+            "i18key": "tts.quickstart.inferenceSteps.label"
           },
           "kind": "number",
           "value": "2",
           "hint": {
-            "default": "Reverb-TTS quality/speed tradeoff (2-8)."
+            "default": "Reverb-TTS quality/speed tradeoff (2-8).",
+            "i18key": "tts.quickstart.inferenceSteps.hint"
           }
         },
         {
           "key": "play",
           "label": {
-            "default": "Play test audio"
+            "default": "Play test audio",
+            "i18key": "tts.quickstart.play.label"
           },
           "kind": "select",
           "value": "true",
@@ -801,7 +888,8 @@
             }
           ],
           "hint": {
-            "default": "When true, synthesize and play a first sample after preparing the reference."
+            "default": "When true, synthesize and play a first sample after preparing the reference.",
+            "i18key": "tts.quickstart.play.hint"
           }
         }
       ]
@@ -811,7 +899,8 @@
       "version": 1,
       "timeoutMs": 10000,
       "title": {
-        "default": "Pause TTS audio"
+        "default": "Pause TTS audio",
+        "i18key": "tts.audio-pause.title"
       },
       "tag": "tts",
       "requiredCapabilities": [
@@ -824,7 +913,8 @@
       "version": 1,
       "timeoutMs": 10000,
       "title": {
-        "default": "Resume TTS audio"
+        "default": "Resume TTS audio",
+        "i18key": "tts.audio-resume.title"
       },
       "tag": "tts",
       "requiredCapabilities": [
@@ -837,7 +927,8 @@
       "version": 1,
       "timeoutMs": 10000,
       "title": {
-        "default": "Stop TTS audio"
+        "default": "Stop TTS audio",
+        "i18key": "tts.audio-stop.title"
       },
       "tag": "tts",
       "requiredCapabilities": [
@@ -850,10 +941,12 @@
       "version": 1,
       "timeoutMs": 180000,
       "title": {
-        "default": "Upload voice reference"
+        "default": "Upload voice reference",
+        "i18key": "tts.reference-upload.title"
       },
       "description": {
-        "default": "Convert local or remote audio into a named stored voice reference for Reverb-TTS cloning. The transcript comes from the transcript parameter or the local ASR."
+        "default": "Convert local or remote audio into a named stored voice reference for Reverb-TTS cloning. The transcript comes from the transcript parameter or the local ASR.",
+        "i18key": "tts.reference-upload.description"
       },
       "tag": "asr",
       "requiredCapabilities": [
@@ -863,83 +956,97 @@
         {
           "key": "name",
           "label": {
-            "default": "Reference name"
+            "default": "Reference name",
+            "i18key": "tts.reference-upload.name.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Display name of the stored voice reference."
+            "default": "Display name of the stored voice reference.",
+            "i18key": "tts.reference-upload.name.hint"
           }
         },
         {
           "key": "url",
           "label": {
-            "default": "Direct audio URL"
+            "default": "Direct audio URL",
+            "i18key": "tts.reference-upload.url.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "HTTP(S) direct media URL. Use either url or path."
+            "default": "HTTP(S) direct media URL. Use either url or path.",
+            "i18key": "tts.reference-upload.url.hint"
           },
           "advanced": true
         },
         {
           "key": "path",
           "label": {
-            "default": "Local audio path"
+            "default": "Local audio path",
+            "i18key": "tts.reference-upload.path.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Use either path or url."
+            "default": "Use either path or url.",
+            "i18key": "tts.reference-upload.path.hint"
           },
           "advanced": true
         },
         {
           "key": "transcript",
           "label": {
-            "default": "Reference transcript"
+            "default": "Reference transcript",
+            "i18key": "tts.reference-upload.transcript.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Exact words spoken in the audio. When empty, the local ASR transcribes it."
+            "default": "Exact words spoken in the audio. When empty, the local ASR transcribes it.",
+            "i18key": "tts.reference-upload.transcript.hint"
           },
           "advanced": true
         },
         {
           "key": "language",
           "label": {
-            "default": "Language hint"
+            "default": "Language hint",
+            "i18key": "tts.reference-upload.language.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Optional ASR language hint such as es or en."
+            "default": "Optional ASR language hint such as es or en.",
+            "i18key": "tts.reference-upload.language.hint"
           },
           "advanced": true
         },
         {
           "key": "startSeconds",
           "label": {
-            "default": "Start seconds"
+            "default": "Start seconds",
+            "i18key": "tts.reference-upload.startSeconds.label"
           },
           "kind": "number",
           "value": "0",
           "hint": {
-            "default": "Optional trim start in seconds."
+            "default": "Optional trim start in seconds.",
+            "i18key": "tts.reference-upload.startSeconds.hint"
           },
           "advanced": true
         },
         {
           "key": "durationSeconds",
           "label": {
-            "default": "Duration seconds"
+            "default": "Duration seconds",
+            "i18key": "tts.reference-upload.durationSeconds.label"
           },
           "kind": "number",
           "value": "",
           "hint": {
-            "default": "Optional trim duration; references must end at 2-30 seconds."
+            "default": "Optional trim duration; references must end at 2-30 seconds.",
+            "i18key": "tts.reference-upload.durationSeconds.hint"
           },
           "advanced": true
         }
@@ -950,10 +1057,12 @@
       "version": 1,
       "timeoutMs": 10000,
       "title": {
-        "default": "List voice references"
+        "default": "List voice references",
+        "i18key": "tts.reference-list.title"
       },
       "description": {
-        "default": "List the stored voice references with ids, transcripts and languages."
+        "default": "List the stored voice references with ids, transcripts and languages.",
+        "i18key": "tts.reference-list.description"
       },
       "tag": "asr",
       "requiredCapabilities": [
@@ -965,10 +1074,12 @@
       "id": "tts.voice-list",
       "version": 1,
       "title": {
-        "default": "List voices"
+        "default": "List voices",
+        "i18key": "tts.voice-list.title"
       },
       "description": {
-        "default": "Unified voice catalog: Supertonic presets and stored Reverb-TTS references with provider-prefixed values."
+        "default": "Unified voice catalog: Supertonic presets and stored Reverb-TTS references with provider-prefixed values.",
+        "i18key": "tts.voice-list.description"
       },
       "tag": "tts",
       "fields": [],
@@ -982,10 +1093,12 @@
       "version": 1,
       "timeoutMs": 10000,
       "title": {
-        "default": "Delete voice reference"
+        "default": "Delete voice reference",
+        "i18key": "tts.reference-delete.title"
       },
       "description": {
-        "default": "Delete one stored voice reference by id."
+        "default": "Delete one stored voice reference by id.",
+        "i18key": "tts.reference-delete.description"
       },
       "tag": "asr",
       "requiredCapabilities": [
@@ -995,12 +1108,14 @@
         {
           "key": "id",
           "label": {
-            "default": "Reference id"
+            "default": "Reference id",
+            "i18key": "tts.reference-delete.id.label"
           },
           "kind": "text",
           "value": "",
           "hint": {
-            "default": "Id of the stored voice reference, as returned by reference-list."
+            "default": "Id of the stored voice reference, as returned by reference-list.",
+            "i18key": "tts.reference-delete.id.hint"
           }
         }
       ]
@@ -1010,10 +1125,12 @@
       "version": 1,
       "timeoutMs": 30000,
       "title": {
-        "default": "Probe audio duration"
+        "default": "Probe audio duration",
+        "i18key": "tts.audio-probe.title"
       },
       "description": {
-        "default": "Report the duration of a local or remote audio file without loading any engine, used to size the trim selection."
+        "default": "Report the duration of a local or remote audio file without loading any engine, used to size the trim selection.",
+        "i18key": "tts.audio-probe.description"
       },
       "tag": "asr",
       "requiredCapabilities": [
@@ -1026,10 +1143,12 @@
       "version": 1,
       "timeoutMs": 60000,
       "title": {
-        "default": "Compute audio waveform peaks"
+        "default": "Compute audio waveform peaks",
+        "i18key": "tts.audio-waveform.title"
       },
       "description": {
-        "default": "Decode audio and return normalized waveform peaks plus duration for the trim visualization."
+        "default": "Decode audio and return normalized waveform peaks plus duration for the trim visualization.",
+        "i18key": "tts.audio-waveform.description"
       },
       "tag": "asr",
       "requiredCapabilities": [
@@ -1042,10 +1161,12 @@
       "version": 1,
       "timeoutMs": 60000,
       "title": {
-        "default": "Preview trimmed audio"
+        "default": "Preview trimmed audio",
+        "i18key": "tts.audio-preview.title"
       },
       "description": {
-        "default": "Decode and trim audio, returning a base64 WAV so the interface can play exactly the selected region."
+        "default": "Decode and trim audio, returning a base64 WAV so the interface can play exactly the selected region.",
+        "i18key": "tts.audio-preview.description"
       },
       "tag": "asr",
       "requiredCapabilities": [
@@ -1058,10 +1179,12 @@
       "version": 1,
       "timeoutMs": 30000,
       "title": {
-        "default": "Delete cached models"
+        "default": "Delete cached models",
+        "i18key": "tts.model-delete.title"
       },
       "description": {
-        "default": "Delete the downloaded model files of one provider or the ASR runtime from the plugin data directory. Loaded engines keep running from memory."
+        "default": "Delete the downloaded model files of one provider or the ASR runtime from the plugin data directory. Loaded engines keep running from memory.",
+        "i18key": "tts.model-delete.description"
       },
       "tag": "tts",
       "requiredCapabilities": [
@@ -1071,7 +1194,8 @@
         {
           "key": "target",
           "label": {
-            "default": "Model target"
+            "default": "Model target",
+            "i18key": "tts.model-delete.target.label"
           },
           "kind": "select",
           "value": "supertonic",
@@ -1218,7 +1342,131 @@
       "tts.template.chat-tts.param.language.title": "Language",
       "tts.template.chat-tts.param.language.description": "Language of the spoken messages.",
       "tts.template.chat-tts.param.currency.title": "Currency",
-      "tts.template.chat-tts.param.currency.description": "Currency used when amounts are spoken."
+      "tts.template.chat-tts.param.currency.description": "Currency used when amounts are spoken.",
+      "tts.prepare.title": "Prepare local TTS",
+      "tts.prepare.description": "Download verified provider models on first use and load the selected provider in the plugin process.",
+      "tts.prepare.provider.label": "Provider",
+      "tts.status.title": "Check local TTS status",
+      "tts.status.provider.label": "Provider",
+      "tts.speak.title": "Speak text locally",
+      "tts.speak.description": "Synthesize text with the embedded local engine and play the generated WAV through TikTools. `reverb-tts` requires a reference WAV and exact transcript.",
+      "tts.speak.provider.label": "Provider",
+      "tts.speak.provider.hint": "Legacy fallback for bare voice values without a provider prefix. The voice picker already carries the provider.",
+      "tts.speak.provider.supertonic": "Supertonic preset voices",
+      "tts.speak.provider.reverb-tts": "Reverb-TTS voice cloning (non-commercial)",
+      "tts.speak.text.label": "Text",
+      "tts.speak.text.hint": "Template placeholders are resolved before the plugin receives the action.",
+      "tts.speak.stripPrefix.label": "Command prefix to remove",
+      "tts.speak.stripPrefix.hint": "For chat commands such as !voice. Leave empty for normal text.",
+      "tts.speak.voice.label": "Voice",
+      "tts.speak.voice.hint": "Voices load live from the plugin: Supertonic presets and every stored Reverb-TTS reference. Empty uses the plugin default.",
+      "tts.speak.language.label": "Language",
+      "tts.speak.language.hint": "Examples: en, es, pt, fr, de, ja, ko.",
+      "tts.speak.volume.label": "Volume",
+      "tts.speak.overlap.label": "If speech is already playing",
+      "tts.speak.overlap.allow": "Allow overlap",
+      "tts.speak.overlap.restart": "Restart current audio",
+      "tts.speak.overlap.drop": "Drop new speech",
+      "tts.speak.inferenceSteps.label": "Inference steps",
+      "tts.speak.reference.label": "Voice reference (Reverb-TTS)",
+      "tts.speak.reference.hint": "Optional explicit reverb-tts voice reference override. The voice picker already embeds the reference; this only wins when both are set.",
+      "tts.speak.seed.label": "Random seed",
+      "tts.speak.seed.hint": "Optional reproducibility seed for reverb-tts.",
+      "tts.audio-play.title": "Play audio locally",
+      "tts.audio-play.description": "Play a local audio file through the plugin output device. Used as the fallback audio.play provider so this package is self-contained.",
+      "tts.audio-play.fileRef.label": "Audio file",
+      "tts.audio-play.volume.label": "Volume",
+      "tts.audio-play.overlap.label": "If already playing",
+      "tts.audio-download.title": "Download audio",
+      "tts.audio-download.description": "Download a direct HTTP(S) audio file into the plugin data directory.",
+      "tts.audio-download.url.label": "Direct audio URL",
+      "tts.audio-download.url.hint": "HTTP(S) direct media URL to an audio file.",
+      "tts.audio-convert.title": "Convert audio to reference WAV",
+      "tts.audio-convert.description": "Decode a local or direct-url audio file, trim it, mix it to mono, and write a 24 kHz PCM WAV suitable for Reverb-TTS.",
+      "tts.audio-convert.url.label": "Direct audio URL",
+      "tts.audio-convert.url.hint": "HTTP(S) direct media URL. Use either url or path.",
+      "tts.audio-convert.path.label": "Local audio path",
+      "tts.audio-convert.path.hint": "Use either path or url.",
+      "tts.audio-convert.startSeconds.label": "Start seconds",
+      "tts.audio-convert.startSeconds.hint": "Optional trim start in seconds.",
+      "tts.audio-convert.durationSeconds.label": "Duration seconds",
+      "tts.audio-convert.durationSeconds.hint": "Optional trim duration; references must end at 2-30 seconds.",
+      "tts.asr-prepare.title": "Prepare local ASR",
+      "tts.asr-prepare.description": "Download the verified Fluid Speech Pro model and load it in the plugin process.",
+      "tts.asr-status.title": "Check local ASR status",
+      "tts.asr-transcribe.title": "Transcribe WAV locally",
+      "tts.asr-transcribe.description": "Transcribe a mono or stereo WAV of up to 30 seconds with Fluid Speech Pro.",
+      "tts.asr-transcribe.path.label": "WAV path",
+      "tts.asr-transcribe.language.label": "Language hint",
+      "tts.asr-transcribe.language.hint": "Optional base language such as es or en; auto when empty.",
+      "tts.reference-prepare.title": "Prepare voice reference",
+      "tts.reference-prepare.description": "Download or decode audio, convert it to a 2-30 second reference WAV, transcribe it locally, and return ready-to-use reverb-tts speak parameters.",
+      "tts.reference-prepare.url.label": "Direct audio URL",
+      "tts.reference-prepare.url.hint": "HTTP(S) direct media URL. Use either url or path.",
+      "tts.reference-prepare.path.label": "Local audio path",
+      "tts.reference-prepare.path.hint": "Use either path or url.",
+      "tts.reference-prepare.startSeconds.label": "Start seconds",
+      "tts.reference-prepare.startSeconds.hint": "Optional trim start in seconds.",
+      "tts.reference-prepare.durationSeconds.label": "Duration seconds",
+      "tts.reference-prepare.durationSeconds.hint": "Optional trim duration; references must end at 2-30 seconds.",
+      "tts.reference-prepare.language.label": "Language hint",
+      "tts.reference-prepare.language.hint": "Optional ASR language hint such as es or en.",
+      "tts.doctor.title": "TTS doctor",
+      "tts.doctor.description": "Report provider/ASR readiness, cached models, available references, and suggested next steps.",
+      "tts.quickstart.title": "Voice quickstart",
+      "tts.quickstart.description": "Prepare ASR if needed, convert/transcribe a reference, load Reverb-TTS, and synthesize a first cloned-voice sample. Returns ready-to-copy speak parameters. First runs may time out while large models download in the background; re-run the command to continue.",
+      "tts.quickstart.url.label": "Direct audio URL",
+      "tts.quickstart.url.hint": "HTTP(S) direct media URL. Use either url or path.",
+      "tts.quickstart.path.label": "Local audio path",
+      "tts.quickstart.path.hint": "Use either path or url.",
+      "tts.quickstart.startSeconds.label": "Start seconds",
+      "tts.quickstart.startSeconds.hint": "Optional trim start in seconds.",
+      "tts.quickstart.durationSeconds.label": "Duration seconds",
+      "tts.quickstart.durationSeconds.hint": "Optional trim duration; references must end at 2-30 seconds.",
+      "tts.quickstart.language.label": "Language hint",
+      "tts.quickstart.language.hint": "Optional ASR language hint such as es or en.",
+      "tts.quickstart.text.label": "Test text",
+      "tts.quickstart.text.hint": "Text spoken with the cloned voice; a default English sample is used when empty.",
+      "tts.quickstart.inferenceSteps.label": "Inference steps",
+      "tts.quickstart.inferenceSteps.hint": "Reverb-TTS quality/speed tradeoff (2-8).",
+      "tts.quickstart.play.label": "Play test audio",
+      "tts.quickstart.play.hint": "When true, synthesize and play a first sample after preparing the reference.",
+      "tts.audio-pause.title": "Pause TTS audio",
+      "tts.audio-resume.title": "Resume TTS audio",
+      "tts.audio-stop.title": "Stop TTS audio",
+      "tts.reference-upload.title": "Upload voice reference",
+      "tts.reference-upload.description": "Convert local or remote audio into a named stored voice reference for Reverb-TTS cloning. The transcript comes from the transcript parameter or the local ASR.",
+      "tts.reference-upload.name.label": "Reference name",
+      "tts.reference-upload.name.hint": "Display name of the stored voice reference.",
+      "tts.reference-upload.url.label": "Direct audio URL",
+      "tts.reference-upload.url.hint": "HTTP(S) direct media URL. Use either url or path.",
+      "tts.reference-upload.path.label": "Local audio path",
+      "tts.reference-upload.path.hint": "Use either path or url.",
+      "tts.reference-upload.transcript.label": "Reference transcript",
+      "tts.reference-upload.transcript.hint": "Exact words spoken in the audio. When empty, the local ASR transcribes it.",
+      "tts.reference-upload.language.label": "Language hint",
+      "tts.reference-upload.language.hint": "Optional ASR language hint such as es or en.",
+      "tts.reference-upload.startSeconds.label": "Start seconds",
+      "tts.reference-upload.startSeconds.hint": "Optional trim start in seconds.",
+      "tts.reference-upload.durationSeconds.label": "Duration seconds",
+      "tts.reference-upload.durationSeconds.hint": "Optional trim duration; references must end at 2-30 seconds.",
+      "tts.reference-list.title": "List voice references",
+      "tts.reference-list.description": "List the stored voice references with ids, transcripts and languages.",
+      "tts.voice-list.title": "List voices",
+      "tts.voice-list.description": "Unified voice catalog: Supertonic presets and stored Reverb-TTS references with provider-prefixed values.",
+      "tts.reference-delete.title": "Delete voice reference",
+      "tts.reference-delete.description": "Delete one stored voice reference by id.",
+      "tts.reference-delete.id.label": "Reference id",
+      "tts.reference-delete.id.hint": "Id of the stored voice reference, as returned by reference-list.",
+      "tts.audio-probe.title": "Probe audio duration",
+      "tts.audio-probe.description": "Report the duration of a local or remote audio file without loading any engine, used to size the trim selection.",
+      "tts.audio-waveform.title": "Compute audio waveform peaks",
+      "tts.audio-waveform.description": "Decode audio and return normalized waveform peaks plus duration for the trim visualization.",
+      "tts.audio-preview.title": "Preview trimmed audio",
+      "tts.audio-preview.description": "Decode and trim audio, returning a base64 WAV so the interface can play exactly the selected region.",
+      "tts.model-delete.title": "Delete cached models",
+      "tts.model-delete.description": "Delete the downloaded model files of one provider or the ASR runtime from the plugin data directory. Loaded engines keep running from memory.",
+      "tts.model-delete.target.label": "Model target"
     },
     "es": {
       "tts.template.chat-tts.title": "Comando de chat para voz local",
@@ -1230,7 +1478,131 @@
       "tts.template.chat-tts.param.language.title": "Idioma",
       "tts.template.chat-tts.param.language.description": "Idioma de los mensajes leídos.",
       "tts.template.chat-tts.param.currency.title": "Moneda",
-      "tts.template.chat-tts.param.currency.description": "Moneda usada cuando se leen cantidades."
+      "tts.template.chat-tts.param.currency.description": "Moneda usada cuando se leen cantidades.",
+      "tts.prepare.title": "Preparar TTS local",
+      "tts.prepare.description": "Descargue modelos de proveedores verificados en el primer uso y cargue el proveedor seleccionado en el proceso del complemento.",
+      "tts.prepare.provider.label": "Proveedor",
+      "tts.status.title": "Comprobar estado del TTS local",
+      "tts.status.provider.label": "Proveedor",
+      "tts.speak.title": "Sintetizar texto localmente",
+      "tts.speak.description": "Sintetiza texto con el motor local integrado y reproduce el WAV generado a través de TikTools. `reverb-tts` requiere un WAV de referencia y una transcripción exacta.",
+      "tts.speak.provider.label": "Proveedor",
+      "tts.speak.provider.hint": "Respaldo heredado para valores de voz desnuda sin prefijo de proveedor. El selector de voz ya lleva el proveedor.",
+      "tts.speak.provider.supertonic": "Supertonic voces predefinidas",
+      "tts.speak.provider.reverb-tts": "Reverb-TTS clonación de voz (no comercial)",
+      "tts.speak.text.label": "Texto",
+      "tts.speak.text.hint": "Los marcadores de posición de la plantilla se resuelven antes de que el plugin reciba la acción.",
+      "tts.speak.stripPrefix.label": "Prefijo de comando a eliminar",
+      "tts.speak.stripPrefix.hint": "Para comandos de chat como !voice. Deja espacio para texto normal.",
+      "tts.speak.voice.label": "Voz",
+      "tts.speak.voice.hint": "Las voces se cargan en directo desde el plugin: Supertonic presets y cada referencia Reverb-TTS almacenada. Empty usa el plugin por defecto.",
+      "tts.speak.language.label": "Idioma",
+      "tts.speak.language.hint": "Ejemplos: en, es, pt, fr, de, ja, ko.",
+      "tts.speak.volume.label": "Volumen",
+      "tts.speak.overlap.label": "Si el habla ya está sonando",
+      "tts.speak.overlap.allow": "Permitir solapamiento",
+      "tts.speak.overlap.restart": "Reiniciar el audio actual",
+      "tts.speak.overlap.drop": "Eliminar el nuevo discurso",
+      "tts.speak.inferenceSteps.label": "Pasos de inferencia",
+      "tts.speak.reference.label": "Referencia de voz (Reverb-TTS)",
+      "tts.speak.reference.hint": "Anulación opcional de referencia de voz reverb-tts explícita. El selector de voz ya incrusta la referencia; Esto solo gana cuando ambos están listados.",
+      "tts.speak.seed.label": "Semilla aleatoria",
+      "tts.speak.seed.hint": "Semilla de reproducibilidad opcional para reverb-tts.",
+      "tts.audio-play.title": "Reproducir audio localmente",
+      "tts.audio-play.description": "Reproduzca un archivo de audio local a través del dispositivo de salida del complemento. Se utiliza como proveedor alternativo de audio.play, por lo que este paquete es autónomo.",
+      "tts.audio-play.fileRef.label": "Archivo de audio",
+      "tts.audio-play.volume.label": "Volumen",
+      "tts.audio-play.overlap.label": "Si ya estás jugando",
+      "tts.audio-download.title": "Descargar audio",
+      "tts.audio-download.description": "Descargue un archivo de audio HTTP(S) directo en el directorio de datos del complemento.",
+      "tts.audio-download.url.label": "URL de audio directo",
+      "tts.audio-download.url.hint": "URL de medios directos HTTP(S) a un archivo de audio.",
+      "tts.audio-convert.title": "Convertir audio a WAV de referencia",
+      "tts.audio-convert.description": "Decodifica un archivo de audio local o de URL directa, lo recorta, lo mezcla a mono y escribe un WAV PCM de 24 kHz adecuado para Reverb-TTS.",
+      "tts.audio-convert.url.label": "URL de audio directo",
+      "tts.audio-convert.url.hint": "URL directa de medios HTTP(S). Usa URL o path.",
+      "tts.audio-convert.path.label": "Ruta de audio local",
+      "tts.audio-convert.path.hint": "Usa ruta o URL.",
+      "tts.audio-convert.startSeconds.label": "Segundos de inicio",
+      "tts.audio-convert.startSeconds.hint": "El trim opcional comienza en segundos.",
+      "tts.audio-convert.durationSeconds.label": "Segundos de duración",
+      "tts.audio-convert.durationSeconds.hint": "Duración opcional del trim; Las referencias deben terminar entre 2 y 30 segundos.",
+      "tts.asr-prepare.title": "Preparar ASR local",
+      "tts.asr-prepare.description": "Descargue el modelo Fluid Speech Pro verificado y cárguelo en el proceso del complemento.",
+      "tts.asr-status.title": "Comprobar estado del ASR local",
+      "tts.asr-transcribe.title": "Transcribir WAV localmente",
+      "tts.asr-transcribe.description": "Transcribe un WAV mono o estéreo de hasta 30 segundos con Fluid Speech Pro.",
+      "tts.asr-transcribe.path.label": "Ruta WAV",
+      "tts.asr-transcribe.language.label": "Pista de lenguaje",
+      "tts.asr-transcribe.language.hint": "Lenguaje base opcional como es o en; Automático cuando está vacío.",
+      "tts.reference-prepare.title": "Preparar referencia de voz",
+      "tts.reference-prepare.description": "Descarga o decodifica audio, lo convierte en un WAV de referencia de 2-30 segundos, lo transcribe localmente y devuelve parámetros de speak de reverb-tts listos para usar.",
+      "tts.reference-prepare.url.label": "URL de audio directo",
+      "tts.reference-prepare.url.hint": "URL directa de medios HTTP(S). Usa URL o path.",
+      "tts.reference-prepare.path.label": "Ruta de audio local",
+      "tts.reference-prepare.path.hint": "Usa ruta o URL.",
+      "tts.reference-prepare.startSeconds.label": "Segundos de inicio",
+      "tts.reference-prepare.startSeconds.hint": "El trim opcional comienza en segundos.",
+      "tts.reference-prepare.durationSeconds.label": "Segundos de duración",
+      "tts.reference-prepare.durationSeconds.hint": "Duración opcional del trim; Las referencias deben terminar entre 2 y 30 segundos.",
+      "tts.reference-prepare.language.label": "Pista de lenguaje",
+      "tts.reference-prepare.language.hint": "Hints opcionales de lenguaje ASR como es o en.",
+      "tts.doctor.title": "Diagnóstico de TTS",
+      "tts.doctor.description": "Informa la disponibilidad del proveedor y del ASR, los modelos en caché, las referencias disponibles y los próximos pasos sugeridos.",
+      "tts.quickstart.title": "Inicio rápido por voz",
+      "tts.quickstart.description": "Prepare ASR si es necesario, convierta/transcriba una referencia, cargue Reverb-TTS y sintetice una primera muestra de voz clonada. Devuelve parámetros de habla listos para copiar. Las primeras ejecuciones pueden expirar mientras los modelos grandes se descargan en segundo plano; Vuelva a ejecutar el comando para continuar.",
+      "tts.quickstart.url.label": "URL de audio directo",
+      "tts.quickstart.url.hint": "URL directa de medios HTTP(S). Usa URL o path.",
+      "tts.quickstart.path.label": "Ruta de audio local",
+      "tts.quickstart.path.hint": "Usa ruta o URL.",
+      "tts.quickstart.startSeconds.label": "Segundos de inicio",
+      "tts.quickstart.startSeconds.hint": "El trim opcional comienza en segundos.",
+      "tts.quickstart.durationSeconds.label": "Segundos de duración",
+      "tts.quickstart.durationSeconds.hint": "Duración opcional del trim; Las referencias deben terminar entre 2 y 30 segundos.",
+      "tts.quickstart.language.label": "Pista de lenguaje",
+      "tts.quickstart.language.hint": "Hints opcionales de lenguaje ASR como es o en.",
+      "tts.quickstart.text.label": "Texto de prueba",
+      "tts.quickstart.text.hint": "Texto pronunciado con la voz clonada; se utiliza un ejemplo de inglés predeterminado cuando está vacío.",
+      "tts.quickstart.inferenceSteps.label": "Pasos de inferencia",
+      "tts.quickstart.inferenceSteps.hint": "Reverb-TTS equilibrio calidad/velocidad (2-8).",
+      "tts.quickstart.play.label": "Reproduce audio de prueba",
+      "tts.quickstart.play.hint": "Cuando es cierto, sintetiza y reproduce una primera muestra después de preparar la referencia.",
+      "tts.audio-pause.title": "Pausar audio TTS",
+      "tts.audio-resume.title": "Reanudar audio TTS",
+      "tts.audio-stop.title": "Detener audio TTS",
+      "tts.reference-upload.title": "Subir referencia de voz",
+      "tts.reference-upload.description": "Convierta audio local o remoto en una referencia de voz almacenada con nombre para la clonación Reverb-TTS. La transcripción proviene del parámetro de transcripción o del ASR local.",
+      "tts.reference-upload.name.label": "Nombre de referencia",
+      "tts.reference-upload.name.hint": "Nombre de visualización de la referencia de voz almacenada.",
+      "tts.reference-upload.url.label": "URL de audio directo",
+      "tts.reference-upload.url.hint": "URL directa de medios HTTP(S). Usa URL o path.",
+      "tts.reference-upload.path.label": "Ruta de audio local",
+      "tts.reference-upload.path.hint": "Usa ruta o URL.",
+      "tts.reference-upload.transcript.label": "Transcripción de referencia",
+      "tts.reference-upload.transcript.hint": "Palabras exactas pronunciadas en el audio. Cuando está vacío, el ASR local lo transcribe.",
+      "tts.reference-upload.language.label": "Pista de lenguaje",
+      "tts.reference-upload.language.hint": "Hints opcionales de lenguaje ASR como es o en.",
+      "tts.reference-upload.startSeconds.label": "Segundos de inicio",
+      "tts.reference-upload.startSeconds.hint": "El trim opcional comienza en segundos.",
+      "tts.reference-upload.durationSeconds.label": "Segundos de duración",
+      "tts.reference-upload.durationSeconds.hint": "Duración opcional del trim; Las referencias deben terminar entre 2 y 30 segundos.",
+      "tts.reference-list.title": "Listar referencias de voz",
+      "tts.reference-list.description": "Enumere las referencias de voz almacenadas con identificadores, transcripciones e idiomas.",
+      "tts.voice-list.title": "Listar voces",
+      "tts.voice-list.description": "Catálogo unificado de voces: preajustes de Supertonic y referencias de Reverb-TTS guardadas con valores prefijados por proveedor.",
+      "tts.reference-delete.title": "Eliminar referencia de voz",
+      "tts.reference-delete.description": "Elimine una referencia de voz almacenada por identificación.",
+      "tts.reference-delete.id.label": "ID de referencia",
+      "tts.reference-delete.id.hint": "ID de la referencia de voz almacenada, devuelto por reference-list.",
+      "tts.audio-probe.title": "Medir duración del audio",
+      "tts.audio-probe.description": "Informa la duración de un archivo de audio local o remoto sin cargar ningún motor; se usa para dimensionar la selección de recorte.",
+      "tts.audio-waveform.title": "Calcular picos de forma de onda de audio",
+      "tts.audio-waveform.description": "Decodifica audio y devuelve picos de forma de onda normalizados junto con la duración para la visualización del recorte.",
+      "tts.audio-preview.title": "Previsualizar audio recortado",
+      "tts.audio-preview.description": "Decodifica y recorta audio, devolviendo un WAV base64 para que la interfaz reproduzca exactamente la región seleccionada.",
+      "tts.model-delete.title": "Eliminar modelos almacenados en caché",
+      "tts.model-delete.description": "Elimine los archivos de modelo descargados de un proveedor o el tiempo de ejecución de ASR del directorio de datos del complemento. Los motores cargados siguen funcionando desde la memoria.",
+      "tts.model-delete.target.label": "Objetivo del modelo"
     },
     "fr": {
       "tts.template.chat-tts.title": "Commande chat pour la synthèse vocale locale",
@@ -1242,7 +1614,131 @@
       "tts.template.chat-tts.param.language.title": "Langue",
       "tts.template.chat-tts.param.language.description": "Langue des messages lus.",
       "tts.template.chat-tts.param.currency.title": "Devise",
-      "tts.template.chat-tts.param.currency.description": "Devise utilisée lorsque des montants sont lus."
+      "tts.template.chat-tts.param.currency.description": "Devise utilisée lorsque des montants sont lus.",
+      "tts.prepare.title": "Préparer le TTS local",
+      "tts.prepare.description": "Téléchargez les modèles de fournisseur vérifiés lors de la première utilisation et chargez le fournisseur sélectionné dans le processus de plug-in.",
+      "tts.prepare.provider.label": "Fournisseur",
+      "tts.status.title": "Vérifier l’état du TTS local",
+      "tts.status.provider.label": "Fournisseur",
+      "tts.speak.title": "Synthétiser le texte localement",
+      "tts.speak.description": "Synthétise le texte avec le moteur local intégré et lit le WAV généré via TikTools. `reverb-tts` nécessite un WAV de référence et une transcription exacte.",
+      "tts.speak.provider.label": "Fournisseur",
+      "tts.speak.provider.hint": "Option de rechange héritée pour les valeurs de voix nues sans préfixe fournisseur. Le sélecteur vocal transporte déjà le fournisseur.",
+      "tts.speak.provider.supertonic": "Supertonic voix prédéfinies",
+      "tts.speak.provider.reverb-tts": "Reverb-TTS clonage vocal (non commercial)",
+      "tts.speak.text.label": "Texte",
+      "tts.speak.text.hint": "Les réserveurs de remplacement du modèle sont résolus avant que le plugin ne reçoive l’action.",
+      "tts.speak.stripPrefix.label": "Préfixe de commande à supprimer",
+      "tts.speak.stripPrefix.hint": "Pour des commandes de chat telles que !voice. Laissez vide le texte normal.",
+      "tts.speak.voice.label": "Voix",
+      "tts.speak.voice.hint": "Les voix se chargent en direct depuis le plugin : Supertonic préréglages et chaque référence Reverb-TTS stockée. Vide utilise le plugin par défaut.",
+      "tts.speak.language.label": "Langue",
+      "tts.speak.language.hint": "Exemples : en, es, pt, fr, de, ja, ko.",
+      "tts.speak.volume.label": "Volume",
+      "tts.speak.overlap.label": "Si la parole joue déjà",
+      "tts.speak.overlap.allow": "Autoriser le chevauchement",
+      "tts.speak.overlap.restart": "Redémarrer l’audio actuel",
+      "tts.speak.overlap.drop": "Supprimer une nouvelle parole",
+      "tts.speak.inferenceSteps.label": "Étapes d’inférence",
+      "tts.speak.reference.label": "Référence vocale (Reverb-TTS)",
+      "tts.speak.reference.hint": "Option explicite reverb-tts de référence vocale. Le sélecteur vocal intègre déjà la référence ; cela ne gagne que lorsque les deux sont définis.",
+      "tts.speak.seed.label": "Graine aléatoire",
+      "tts.speak.seed.hint": "Seed de reproductibilité optionnelle pour reverb-tts.",
+      "tts.audio-play.title": "Lire l'audio localement",
+      "tts.audio-play.description": "Lisez un fichier audio local via le périphérique de sortie du plugin. Utilisé comme fournisseur audio.play de secours, ce package est donc autonome.",
+      "tts.audio-play.fileRef.label": "Fichier audio",
+      "tts.audio-play.volume.label": "Volume",
+      "tts.audio-play.overlap.label": "Si je joue déjà",
+      "tts.audio-download.title": "Télécharger l'audio",
+      "tts.audio-download.description": "Téléchargez un fichier audio HTTP(S) direct dans le répertoire de données du plugin.",
+      "tts.audio-download.url.label": "URL audio directe",
+      "tts.audio-download.url.hint": "URL média HTTP(S) directe vers un fichier audio.",
+      "tts.audio-convert.title": "Convertir l'audio en WAV de référence",
+      "tts.audio-convert.description": "Décode un fichier audio local ou à URL directe, le coupe, le mixe en mono et écrit un WAV PCM 24 kHz adapté à Reverb-TTS.",
+      "tts.audio-convert.url.label": "URL audio directe",
+      "tts.audio-convert.url.hint": "URL média direct HTTP(S). Utilisez soit l’URL, soit le path.",
+      "tts.audio-convert.path.label": "Chemin audio local",
+      "tts.audio-convert.path.hint": "Utilisez soit le chemin, soit l’URL.",
+      "tts.audio-convert.startSeconds.label": "Secondes de départ",
+      "tts.audio-convert.startSeconds.hint": "Le trim optionnel commence en quelques secondes.",
+      "tts.audio-convert.durationSeconds.label": "Secondes de durée",
+      "tts.audio-convert.durationSeconds.hint": "Durée optionnelle du trim ; Les références doivent se terminer entre 2 et 30 secondes.",
+      "tts.asr-prepare.title": "Préparer l’ASR local",
+      "tts.asr-prepare.description": "Téléchargez le modèle Fluid Speech Pro vérifié et chargez-le dans le processus de plug-in.",
+      "tts.asr-status.title": "Vérifier l’état de l’ASR local",
+      "tts.asr-transcribe.title": "Transcrire le WAV localement",
+      "tts.asr-transcribe.description": "Transcrivez un WAV mono ou stéréo d'une durée maximale de 30 secondes avec Fluid Speech Pro.",
+      "tts.asr-transcribe.path.label": "Chemin WAV",
+      "tts.asr-transcribe.language.label": "Indice de langue",
+      "tts.asr-transcribe.language.hint": "Langue de base optionnelle telle que es ou en ; Automatique quand elle est vide.",
+      "tts.reference-prepare.title": "Préparer la référence vocale",
+      "tts.reference-prepare.description": "Télécharge ou décode l’audio, le convertit en WAV de référence de 2 à 30 secondes, le transcrit localement et renvoie des paramètres speak de reverb-tts prêts à l’emploi.",
+      "tts.reference-prepare.url.label": "URL audio directe",
+      "tts.reference-prepare.url.hint": "URL média direct HTTP(S). Utilisez soit l’URL, soit le path.",
+      "tts.reference-prepare.path.label": "Chemin audio local",
+      "tts.reference-prepare.path.hint": "Utilisez soit le chemin, soit l’URL.",
+      "tts.reference-prepare.startSeconds.label": "Secondes de départ",
+      "tts.reference-prepare.startSeconds.hint": "Le trim optionnel commence en quelques secondes.",
+      "tts.reference-prepare.durationSeconds.label": "Secondes de durée",
+      "tts.reference-prepare.durationSeconds.hint": "Durée optionnelle du trim ; Les références doivent se terminer entre 2 et 30 secondes.",
+      "tts.reference-prepare.language.label": "Indice de langue",
+      "tts.reference-prepare.language.hint": "Hint de langue ASR optionnel tel que es ou en.",
+      "tts.doctor.title": "Diagnostic TTS",
+      "tts.doctor.description": "Indique la disponibilité du fournisseur et de l’ASR, les modèles en cache, les références disponibles et les prochaines étapes suggérées.",
+      "tts.quickstart.title": "Démarrage rapide vocal",
+      "tts.quickstart.description": "Préparez l'ASR si nécessaire, convertissez/transcrivez une référence, chargez Reverb-TTS et synthétisez un premier échantillon de voix clonée. Renvoie les paramètres de parole prêts à copier. Les premières exécutions peuvent expirer pendant le téléchargement de modèles volumineux en arrière-plan ; réexécutez la commande pour continuer.",
+      "tts.quickstart.url.label": "URL audio directe",
+      "tts.quickstart.url.hint": "URL média direct HTTP(S). Utilisez soit l’URL, soit le path.",
+      "tts.quickstart.path.label": "Chemin audio local",
+      "tts.quickstart.path.hint": "Utilisez soit le chemin, soit l’URL.",
+      "tts.quickstart.startSeconds.label": "Secondes de départ",
+      "tts.quickstart.startSeconds.hint": "Le trim optionnel commence en quelques secondes.",
+      "tts.quickstart.durationSeconds.label": "Secondes de durée",
+      "tts.quickstart.durationSeconds.hint": "Durée optionnelle du trim ; Les références doivent se terminer entre 2 et 30 secondes.",
+      "tts.quickstart.language.label": "Indice de langue",
+      "tts.quickstart.language.hint": "Hint de langue ASR optionnel tel que es ou en.",
+      "tts.quickstart.text.label": "Texte de test",
+      "tts.quickstart.text.hint": "Texte prononcé par la voix clonée ; un échantillon anglais par défaut est utilisé lorsqu’il est vide.",
+      "tts.quickstart.inferenceSteps.label": "Étapes d’inférence",
+      "tts.quickstart.inferenceSteps.hint": "Reverb-TTS compromis qualité/vitesse (2-8).",
+      "tts.quickstart.play.label": "Lecture audio de test",
+      "tts.quickstart.play.hint": "Lorsque c’est vrai, synthétissez et jouez un premier échantillon après avoir préparé la référence.",
+      "tts.audio-pause.title": "Mettre en pause l'audio TTS",
+      "tts.audio-resume.title": "Reprendre l'audio TTS",
+      "tts.audio-stop.title": "Arrêter l'audio TTS",
+      "tts.reference-upload.title": "Télécharger une référence vocale",
+      "tts.reference-upload.description": "Convertissez l'audio local ou distant en une référence vocale stockée nommée pour le clonage Reverb-TTS. La transcription provient du paramètre de transcription ou de l'ASR local.",
+      "tts.reference-upload.name.label": "Nom de référence",
+      "tts.reference-upload.name.hint": "Nom affiché de la référence vocale stockée.",
+      "tts.reference-upload.url.label": "URL audio directe",
+      "tts.reference-upload.url.hint": "URL média direct HTTP(S). Utilisez soit l’URL, soit le path.",
+      "tts.reference-upload.path.label": "Chemin audio local",
+      "tts.reference-upload.path.hint": "Utilisez soit le chemin, soit l’URL.",
+      "tts.reference-upload.transcript.label": "Transcription de référence",
+      "tts.reference-upload.transcript.hint": "Des mots exacts prononcés dans l’audio. Lorsqu’elle est vide, l’ASR local la transcrit.",
+      "tts.reference-upload.language.label": "Indice de langue",
+      "tts.reference-upload.language.hint": "Hint de langue ASR optionnel tel que es ou en.",
+      "tts.reference-upload.startSeconds.label": "Secondes de départ",
+      "tts.reference-upload.startSeconds.hint": "Le trim optionnel commence en quelques secondes.",
+      "tts.reference-upload.durationSeconds.label": "Secondes de durée",
+      "tts.reference-upload.durationSeconds.hint": "Durée optionnelle du trim ; Les références doivent se terminer entre 2 et 30 secondes.",
+      "tts.reference-list.title": "Liste des références vocales",
+      "tts.reference-list.description": "Répertoriez les références vocales stockées avec les identifiants, les transcriptions et les langues.",
+      "tts.voice-list.title": "Lister les voix",
+      "tts.voice-list.description": "Catalogue vocal unifié : préréglages Supertonic et références Reverb-TTS enregistrées avec des valeurs préfixées par fournisseur.",
+      "tts.reference-delete.title": "Supprimer la référence vocale",
+      "tts.reference-delete.description": "Supprimez une référence vocale stockée par identifiant.",
+      "tts.reference-delete.id.label": "Id de référence",
+      "tts.reference-delete.id.hint": "Id de la référence vocale stockée, renvoyée par la liste de références.",
+      "tts.audio-probe.title": "Mesurer la durée audio",
+      "tts.audio-probe.description": "Indique la durée d’un fichier audio local ou distant sans charger de moteur ; sert à dimensionner la sélection de découpe.",
+      "tts.audio-waveform.title": "Calculer les pics de forme d'onde audio",
+      "tts.audio-waveform.description": "Décode l’audio et renvoie les pics de forme d’onde normalisés ainsi que la durée pour la visualisation du découpage.",
+      "tts.audio-preview.title": "Prévisualiser l’audio coupé",
+      "tts.audio-preview.description": "Décode et coupe l’audio, puis renvoie un WAV base64 afin que l’interface lise exactement la région sélectionnée.",
+      "tts.model-delete.title": "Supprimer les modèles mis en cache",
+      "tts.model-delete.description": "Supprimez les fichiers de modèle téléchargés d'un fournisseur ou du runtime ASR du répertoire de données du plugin. Les moteurs chargés continuent de fonctionner à partir de la mémoire.",
+      "tts.model-delete.target.label": "Cible modèle"
     },
     "pt": {
       "tts.template.chat-tts.title": "Comando de chat para voz local",
@@ -1254,7 +1750,131 @@
       "tts.template.chat-tts.param.language.title": "Idioma",
       "tts.template.chat-tts.param.language.description": "Idioma das mensagens lidas.",
       "tts.template.chat-tts.param.currency.title": "Moeda",
-      "tts.template.chat-tts.param.currency.description": "Moeda usada quando valores são lidos."
+      "tts.template.chat-tts.param.currency.description": "Moeda usada quando valores são lidos.",
+      "tts.prepare.title": "Preparar TTS local",
+      "tts.prepare.description": "Baixe modelos de provedores verificados no primeiro uso e carregue o provedor selecionado no processo de plugin.",
+      "tts.prepare.provider.label": "Provedor",
+      "tts.status.title": "Verificar status do TTS local",
+      "tts.status.provider.label": "Provedor",
+      "tts.speak.title": "Sintetizar texto localmente",
+      "tts.speak.description": "Sintetiza texto com o motor local integrado e reproduz o WAV gerado pelo TikTools. `reverb-tts` exige um WAV de referência e uma transcrição exata.",
+      "tts.speak.provider.label": "Provedor",
+      "tts.speak.provider.hint": "Recurso de recurso legado para valores de voz sem prefixo de provedor. O seletor de voz já carrega o provedor.",
+      "tts.speak.provider.supertonic": "Supertonic vozes pré-definidas",
+      "tts.speak.provider.reverb-tts": "Reverb-TTS clonagem de voz (não comercial)",
+      "tts.speak.text.label": "Texto",
+      "tts.speak.text.hint": "Os marcadores de posição do template são resolvidos antes que o plugin receba a ação.",
+      "tts.speak.stripPrefix.label": "Prefixo de comando a ser removido",
+      "tts.speak.stripPrefix.hint": "Para comandos de chat como !voice. Deixe o texto normal em branco.",
+      "tts.speak.voice.label": "Voz",
+      "tts.speak.voice.hint": "As vozes carregam ao vivo a partir do plugin: Supertonic presets e todas as referências Reverb-TTS armazenadas. Empty usa o plugin padrão.",
+      "tts.speak.language.label": "Língua",
+      "tts.speak.language.hint": "Exemplos: en, es, pt, fr, de, ja, ko.",
+      "tts.speak.volume.label": "Volume",
+      "tts.speak.overlap.label": "Se a fala já estiver tocando",
+      "tts.speak.overlap.allow": "Permitir sobreposição",
+      "tts.speak.overlap.restart": "Reinicie o áudio atual",
+      "tts.speak.overlap.drop": "Eliminar nova fala",
+      "tts.speak.inferenceSteps.label": "Etapas de inferência",
+      "tts.speak.reference.label": "Referência de voz (Reverb-TTS)",
+      "tts.speak.reference.hint": "Opcional reverb-tts substituição de referência de voz explícita. O selector de voz já incorpora a referência; isso só vence quando ambos estão definidos.",
+      "tts.speak.seed.label": "Semente aleatória",
+      "tts.speak.seed.hint": "Semente de reprodutibilidade opcional para reverb-tts.",
+      "tts.audio-play.title": "Reproduzir áudio localmente",
+      "tts.audio-play.description": "Reproduza um arquivo de áudio local pelo dispositivo de saída plug-in. Usado como provedor de reserva do áudio.play para que este pacote seja autônomo.",
+      "tts.audio-play.fileRef.label": "Arquivo de áudio",
+      "tts.audio-play.volume.label": "Volume",
+      "tts.audio-play.overlap.label": "Se já estiver jogando",
+      "tts.audio-download.title": "Baixar áudio",
+      "tts.audio-download.description": "Baixe um arquivo de áudio HTTP(S) direto para o diretório de dados do plugin.",
+      "tts.audio-download.url.label": "URL direta de áudio",
+      "tts.audio-download.url.hint": "URL de mídia direta HTTP(S) para um arquivo de áudio.",
+      "tts.audio-convert.title": "Converter áudio em WAV de referência",
+      "tts.audio-convert.description": "Decodifica um arquivo de áudio local ou de URL direta, corta-o, mixa-o em mono e grava um WAV PCM de 24 kHz adequado para Reverb-TTS.",
+      "tts.audio-convert.url.label": "URL direta de áudio",
+      "tts.audio-convert.url.hint": "URL direta de mídia HTTP(S). Use URL ou path.",
+      "tts.audio-convert.path.label": "Caminho de áudio local",
+      "tts.audio-convert.path.hint": "Use o path ou o url.",
+      "tts.audio-convert.startSeconds.label": "Segundos de início",
+      "tts.audio-convert.startSeconds.hint": "O trim opcional começa em segundos.",
+      "tts.audio-convert.durationSeconds.label": "Segundos de duração",
+      "tts.audio-convert.durationSeconds.hint": "Duração opcional do trim; As referências devem terminar entre 2 e 30 segundos.",
+      "tts.asr-prepare.title": "Preparar ASR local",
+      "tts.asr-prepare.description": "Baixe o modelo Fluid Speech Pro verificado e carregue-o no processo de plugin.",
+      "tts.asr-status.title": "Verificar status do ASR local",
+      "tts.asr-transcribe.title": "Transcrever WAV localmente",
+      "tts.asr-transcribe.description": "Transcreva um WAV mono ou estéreo de até 30 segundos com Fluid Speech Pro.",
+      "tts.asr-transcribe.path.label": "Caminho WAV",
+      "tts.asr-transcribe.language.label": "Dica de linguagem",
+      "tts.asr-transcribe.language.hint": "Linguagem base opcional, como es ou en; Automático quando vazio.",
+      "tts.reference-prepare.title": "Preparar referência de voz",
+      "tts.reference-prepare.description": "Baixa ou decodifica áudio, converte-o em um WAV de referência de 2 a 30 segundos, transcreve-o localmente e retorna parâmetros speak do reverb-tts prontos para uso.",
+      "tts.reference-prepare.url.label": "URL direta de áudio",
+      "tts.reference-prepare.url.hint": "URL direta de mídia HTTP(S). Use URL ou path.",
+      "tts.reference-prepare.path.label": "Caminho de áudio local",
+      "tts.reference-prepare.path.hint": "Use o path ou o url.",
+      "tts.reference-prepare.startSeconds.label": "Segundos de início",
+      "tts.reference-prepare.startSeconds.hint": "O trim opcional começa em segundos.",
+      "tts.reference-prepare.durationSeconds.label": "Segundos de duração",
+      "tts.reference-prepare.durationSeconds.hint": "Duração opcional do trim; As referências devem terminar entre 2 e 30 segundos.",
+      "tts.reference-prepare.language.label": "Dica de linguagem",
+      "tts.reference-prepare.language.hint": "Dicas opcionais de linguagem ASR, como es ou en.",
+      "tts.doctor.title": "Diagnóstico de TTS",
+      "tts.doctor.description": "Informa a prontidão do provedor e do ASR, os modelos em cache, as referências disponíveis e os próximos passos sugeridos.",
+      "tts.quickstart.title": "Início rápido por voz",
+      "tts.quickstart.description": "Prepare ASR se necessário, converta/transcreva uma referência, carregue Reverb-TTS e sintetize uma primeira amostra de voz clonada. Retorna parâmetros de fala prontos para copiar. As primeiras execuções podem expirar enquanto modelos grandes baixam em segundo plano; Execute novamente o comando para continuar.",
+      "tts.quickstart.url.label": "URL direta de áudio",
+      "tts.quickstart.url.hint": "URL direta de mídia HTTP(S). Use URL ou path.",
+      "tts.quickstart.path.label": "Caminho de áudio local",
+      "tts.quickstart.path.hint": "Use o path ou o url.",
+      "tts.quickstart.startSeconds.label": "Segundos de início",
+      "tts.quickstart.startSeconds.hint": "O trim opcional começa em segundos.",
+      "tts.quickstart.durationSeconds.label": "Segundos de duração",
+      "tts.quickstart.durationSeconds.hint": "Duração opcional do trim; As referências devem terminar entre 2 e 30 segundos.",
+      "tts.quickstart.language.label": "Dica de linguagem",
+      "tts.quickstart.language.hint": "Dicas opcionais de linguagem ASR, como es ou en.",
+      "tts.quickstart.text.label": "Texto do teste",
+      "tts.quickstart.text.hint": "Texto falado com a voz clonada; um exemplo padrão de inglês é usado quando está vazio.",
+      "tts.quickstart.inferenceSteps.label": "Etapas de inferência",
+      "tts.quickstart.inferenceSteps.hint": "Reverb-TTS equilíbrio qualidade/velocidade (2-8).",
+      "tts.quickstart.play.label": "Reproduzir áudio de teste",
+      "tts.quickstart.play.hint": "Quando verdade, sintetize e reproduza uma primeira amostra após preparar a referência.",
+      "tts.audio-pause.title": "Pausar áudio TTS",
+      "tts.audio-resume.title": "Retomar áudio TTS",
+      "tts.audio-stop.title": "Parar o áudio TTS",
+      "tts.reference-upload.title": "Enviar referência de voz",
+      "tts.reference-upload.description": "Converta áudio local ou remoto em uma referência de voz armazenada nomeada para clonagem Reverb-TTS. A transcrição vem do parâmetro da transcrição ou do ASR local.",
+      "tts.reference-upload.name.label": "Nome de referência",
+      "tts.reference-upload.name.hint": "Nome de exibição da referência de voz armazenada.",
+      "tts.reference-upload.url.label": "URL direta de áudio",
+      "tts.reference-upload.url.hint": "URL direta de mídia HTTP(S). Use URL ou path.",
+      "tts.reference-upload.path.label": "Caminho de áudio local",
+      "tts.reference-upload.path.hint": "Use o path ou o url.",
+      "tts.reference-upload.transcript.label": "Transcrição de referência",
+      "tts.reference-upload.transcript.hint": "Palavras exatas ditas no áudio. Quando vazia, o ASR local a transcreve.",
+      "tts.reference-upload.language.label": "Dica de linguagem",
+      "tts.reference-upload.language.hint": "Dicas opcionais de linguagem ASR, como es ou en.",
+      "tts.reference-upload.startSeconds.label": "Segundos de início",
+      "tts.reference-upload.startSeconds.hint": "O trim opcional começa em segundos.",
+      "tts.reference-upload.durationSeconds.label": "Segundos de duração",
+      "tts.reference-upload.durationSeconds.hint": "Duração opcional do trim; As referências devem terminar entre 2 e 30 segundos.",
+      "tts.reference-list.title": "Listar referências de voz",
+      "tts.reference-list.description": "Liste as referências de voz armazenadas com IDs, transcrições e idiomas.",
+      "tts.voice-list.title": "Listar vozes",
+      "tts.voice-list.description": "Catálogo unificado de vozes: predefinições do Supertonic e referências do Reverb-TTS guardadas com valores prefixados pelo provedor.",
+      "tts.reference-delete.title": "Excluir referência de voz",
+      "tts.reference-delete.description": "Exclua uma referência de voz armazenada por id.",
+      "tts.reference-delete.id.label": "ID de referência",
+      "tts.reference-delete.id.hint": "Id da referência de voz armazenada, retornada pela lista de referências.",
+      "tts.audio-probe.title": "Medir duração do áudio",
+      "tts.audio-probe.description": "Informa a duração de um arquivo de áudio local ou remoto sem carregar nenhum motor; usado para dimensionar a seleção de corte.",
+      "tts.audio-waveform.title": "Calcular picos de formas de onda de áudio",
+      "tts.audio-waveform.description": "Decodifica áudio e retorna picos de forma de onda normalizados junto com a duração para a visualização do corte.",
+      "tts.audio-preview.title": "Pré-visualizar áudio cortado",
+      "tts.audio-preview.description": "Decodifica e corta áudio, retornando um WAV base64 para que a interface reproduza exatamente a região selecionada.",
+      "tts.model-delete.title": "Excluir modelos em cache",
+      "tts.model-delete.description": "Exclua os arquivos de modelo baixados de um provedor ou do runtime ASR do diretório de dados do plugin. Motores carregados continuam rodando da memória.",
+      "tts.model-delete.target.label": "Alvo do modelo"
     }
   }
 }

@@ -59,10 +59,12 @@
       "version": 1,
       "timeoutMs": 10000,
       "title": {
-        "default": "Start voice detection"
+        "default": "Start voice detection",
+        "i18key": "vad.start.title"
       },
       "description": {
-        "default": "Open the default microphone and start emitting speech activity events."
+        "default": "Open the default microphone and start emitting speech activity events.",
+        "i18key": "vad.start.description"
       },
       "tag": "vad",
       "requiredCapabilities": [
@@ -72,12 +74,14 @@
         {
           "key": "sensitivity",
           "label": {
-            "default": "Sensitivity"
+            "default": "Sensitivity",
+            "i18key": "vad.start.sensitivity.label"
           },
           "kind": "number",
           "value": "0.5",
           "hint": {
-            "default": "0.0-1.0; higher values trigger on softer speech but may react to loud noise."
+            "default": "0.0-1.0; higher values trigger on softer speech but may react to loud noise.",
+            "i18key": "vad.start.sensitivity.hint"
           }
         }
       ]
@@ -87,7 +91,8 @@
       "version": 1,
       "timeoutMs": 10000,
       "title": {
-        "default": "Stop voice detection"
+        "default": "Stop voice detection",
+        "i18key": "vad.stop.title"
       },
       "tag": "vad",
       "requiredCapabilities": [
@@ -100,7 +105,8 @@
       "version": 1,
       "timeoutMs": 10000,
       "title": {
-        "default": "Voice detection status"
+        "default": "Voice detection status",
+        "i18key": "vad.status.title"
       },
       "tag": "vad",
       "requiredCapabilities": [
@@ -212,25 +218,49 @@
       "vad.template.pause-tts-while-speaking.title": "Pause TTS while you speak",
       "vad.template.pause-tts-while-speaking.description": "While your microphone detects voice, queued TTS playback pauses so you are never talking over it.",
       "vad.template.resume-tts-on-silence.title": "Resume TTS on silence",
-      "vad.template.resume-tts-on-silence.description": "When your microphone goes quiet again, paused TTS playback resumes automatically."
+      "vad.template.resume-tts-on-silence.description": "When your microphone goes quiet again, paused TTS playback resumes automatically.",
+      "vad.start.title": "Start voice detection",
+      "vad.start.description": "Open the default microphone and start emitting speech activity events.",
+      "vad.start.sensitivity.label": "Sensitivity",
+      "vad.start.sensitivity.hint": "0.0-1.0; higher values trigger on softer speech but may react to loud noise.",
+      "vad.stop.title": "Stop voice detection",
+      "vad.status.title": "Voice detection status"
     },
     "es": {
       "vad.template.pause-tts-while-speaking.title": "Pausar TTS mientras hablas",
       "vad.template.pause-tts-while-speaking.description": "Mientras tu micrófono detecta voz, la reproducción TTS en cola se pausa para que nunca hables encima.",
       "vad.template.resume-tts-on-silence.title": "Reanudar TTS al hacer silencio",
-      "vad.template.resume-tts-on-silence.description": "Cuando tu micrófono vuelve a quedar en silencio, la reproducción TTS pausada se reanuda automáticamente."
+      "vad.template.resume-tts-on-silence.description": "Cuando tu micrófono vuelve a quedar en silencio, la reproducción TTS pausada se reanuda automáticamente.",
+      "vad.start.title": "Iniciar detección de voz",
+      "vad.start.description": "Abra el micrófono predeterminado y comience a emitir eventos de actividad del habla.",
+      "vad.start.sensitivity.label": "Sensibilidad",
+      "vad.start.sensitivity.hint": "0.0-1.0; valores más altos se activan en el habla más suave, pero pueden reaccionar a ruidos fuertes.",
+      "vad.stop.title": "Detener la detección de voz",
+      "vad.status.title": "Estado de detección de voz"
     },
     "fr": {
       "vad.template.pause-tts-while-speaking.title": "Pause du TTS quand vous parlez",
       "vad.template.pause-tts-while-speaking.description": "Quand votre micro détecte la voix, la lecture TTS en file se met en pause pour ne pas parler par-dessus.",
       "vad.template.resume-tts-on-silence.title": "Reprise du TTS au silence",
-      "vad.template.resume-tts-on-silence.description": "Quand votre micro redevient silencieux, la lecture TTS en pause reprend automatiquement."
+      "vad.template.resume-tts-on-silence.description": "Quand votre micro redevient silencieux, la lecture TTS en pause reprend automatiquement.",
+      "vad.start.title": "Démarrer la détection vocale",
+      "vad.start.description": "Ouvrez le microphone par défaut et commencez à émettre des événements d'activité vocale.",
+      "vad.start.sensitivity.label": "Sensibilité",
+      "vad.start.sensitivity.hint": "0.0-1.0; des valeurs plus élevées se déclenchent sur une voix plus douce mais peuvent réagir à un bruit fort.",
+      "vad.stop.title": "Arrêter la détection vocale",
+      "vad.status.title": "État de détection vocale"
     },
     "pt": {
       "vad.template.pause-tts-while-speaking.title": "Pausar TTS enquanto você fala",
       "vad.template.pause-tts-while-speaking.description": "Enquanto seu microfone detecta voz, a reprodução TTS em fila pausa para você nunca falar por cima.",
       "vad.template.resume-tts-on-silence.title": "Retomar TTS no silêncio",
-      "vad.template.resume-tts-on-silence.description": "Quando seu microfone fica em silêncio de novo, a reprodução TTS pausada retoma automaticamente."
+      "vad.template.resume-tts-on-silence.description": "Quando seu microfone fica em silêncio de novo, a reprodução TTS pausada retoma automaticamente.",
+      "vad.start.title": "Iniciar detecção de voz",
+      "vad.start.description": "Abra o microfone padrão e comece a emitir eventos de atividade de fala.",
+      "vad.start.sensitivity.label": "Sensibilidade",
+      "vad.start.sensitivity.hint": "0.0-1.0; valores mais altos disparam em fala mais baixa, mas podem reagir a ruídos altos.",
+      "vad.stop.title": "Parar detecção de voz",
+      "vad.status.title": "Status da detecção de voz"
     }
   }
 }
