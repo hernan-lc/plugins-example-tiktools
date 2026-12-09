@@ -157,12 +157,15 @@ Like TikTools-app, releases are built on the fork
 (`hernan-lc/plugins-example-tiktools`, whose Actions are enabled) and
 **published into this canonical repository**: the fork sets the
 `RELEASE_REPO` repository variable to `nglmercer/plugins-example-tiktools`
-and holds a `RELEASE_REPO_TOKEN` secret (contents write on the canonical
-repo). The publish job fails fast when they disagree, and the CLI resolves
-its target from `RELEASE_REPO` everywhere a release is viewed or created.
-Running the workflow directly here works unchanged (defaults to this
-repository), but the canonical `nglmercer` account's Actions minutes are
-not required for releases — dispatch on the fork instead.
+and holds a `RELEASE_REPO_TOKEN` secret. That secret must be a classic PAT
+with `repo` scope owned by the canonical account — a `gh` CLI OAuth token
+does not work from Actions (`403 Resource not accessible by integration`
+at publish time, verified 2026-12-09). The publish job fails fast when
+the variable and token disagree, and the CLI resolves its target from
+`RELEASE_REPO` everywhere a release is viewed or created. Running the
+workflow directly here works unchanged (defaults to this repository), but
+the canonical `nglmercer` account's Actions are currently billing-locked,
+so dispatch on the fork instead.
 
 ### Versioning model
 
