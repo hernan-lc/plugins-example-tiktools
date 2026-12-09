@@ -22,7 +22,12 @@ pub(crate) const WIDGETS_PREFIX: &str = "/widgets/";
 /// CSP for widget pages. Compiled template modules are same-origin files;
 /// user scripts (future opt-in) must not be able to call out to the
 /// network or read anything beyond same-origin event streams and images.
-pub(crate) const WIDGET_PAGE_CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+/// Framing is limited to loopback embedders (the desktop editor's
+/// preview iframe, local dev servers) and the packaged app scheme:
+/// remote origins still cannot embed (clickjacking), while the
+/// editor preview — in the desktop webview and in a plain browser —
+/// can. Top-level OBS loads are unaffected either way.
+pub(crate) const WIDGET_PAGE_CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self' http://127.0.0.1:* http://localhost:* http://[::1]:* tiktools:";
 
 /// CSP for a served widget HTML body. The bundle pages carry one inline
 /// importmap (browsers do not fetch external ones); instead of opening

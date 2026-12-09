@@ -406,6 +406,14 @@ fn widget_csp_hashes_the_inline_importmap_instead_of_unsafe_inline() {
         "{csp}"
     );
     assert!(!csp.contains("script-src 'self' 'unsafe-inline'"), "{csp}");
+    // Loopback embedders (editor preview) may frame the page; remote
+    // ancestors and a bare 'none' may not.
+    assert!(
+        csp.contains("frame-ancestors 'self' http://127.0.0.1:* http://localhost:*"),
+        "{csp}"
+    );
+    assert!(csp.contains("tiktools:"), "{csp}");
+    assert!(!csp.contains("frame-ancestors 'none'"), "{csp}");
     // Pages without an importmap keep the plain strict policy.
     assert_eq!(
         widget_page_csp(b"<html></html>"),
