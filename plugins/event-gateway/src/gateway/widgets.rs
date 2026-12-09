@@ -3,9 +3,10 @@
 //! When widget assets are present, the gateway serves them at
 //! `/widgets/<kind>/` (follow, gift, chat, share, subscribe) so OBS Browser
 //! Sources load them straight from the loopback gateway. Assets carry no
-//! secrets (the widget token travels in the page URL fragment, which
-//! browsers never send to the server), so these routes stay unauthenticated
-//! like `/health` — but still loopback-only behind the standard origin check.
+//! secrets — widget pages connect tokenlessly and authenticate by
+//! same-origin at the WebSocket handshake — so these routes stay
+//! unauthenticated like `/health`, but still loopback-only behind the
+//! standard origin check and a strict page CSP.
 
 use super::config::GatewayConfig;
 use super::http::{write_http_response, write_http_response_with_headers};
