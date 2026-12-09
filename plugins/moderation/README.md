@@ -63,6 +63,23 @@ tiktools plugin moderation classify --params '{"text":"hola"}'
 - `mediumSeverityAction` (default `none`) — suppression for medium verdicts.
 
 The analyze processor never blocks the chat pipeline: while the model is
-missing or still downloading, enrichment passes through silently, and the
-inference timeout (900 ms) degrades to pass-through rather than dropping
-messages.
+missing or still downloading, enrichment passes through silently, and an
+inference timeout degrades to pass-through rather than dropping messages.
+
+## Execution provider and timeouts
+
+Inference prefers the WebGPU execution provider (Dawn Vulkan on Linux, D3D12
+on Windows) and falls back to CPU when no usable GPU exists or the GPU session
+fails to load. `TIKTOOLS_MODERATION_EP=cpu` forces CPU-only inference;
+`TIKTOOLS_MODERATION_WEBGPU_BUFFER_CACHE=disabled|lazy|simple|bucket` tunes
+the Dawn buffer cache (default `bucket`). On the reference machine a warm
+WebGPU classification takes ~140 ms versus ~1 s on CPU, with identical
+verdicts; the CPU path is a correctness fallback, not a performance one.
+
+Manifest timeouts cover queueing plus execution, and all calls in this
+process are serialized, so they must absorb the analyze ahead of a decision:
+`moderation.analyze` allows 2000 ms (one warm CPU pass fits, with queueing
+headroom on GPU) and `moderation.decision` 1500 ms (its own work is trivial;
+the budget is queueing behind in-flight analyzes). First use is still cold —
+session load plus first inference takes several seconds — so the first
+message or two sheds to pass-through before the warm path engages.

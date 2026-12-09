@@ -62,7 +62,7 @@
         "tiktok.chat"
       ],
       "stage": "evidence",
-      "timeoutMs": 900,
+      "timeoutMs": 2000,
       "failureMode": "pass-through",
       "inputs": [
         {
@@ -83,7 +83,7 @@
         "tiktok.chat"
       ],
       "stage": "decision",
-      "timeoutMs": 50,
+      "timeoutMs": 1500,
       "failureMode": "pass-through"
     }
   ],

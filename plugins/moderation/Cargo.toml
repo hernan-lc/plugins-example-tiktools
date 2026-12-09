@@ -16,7 +16,7 @@ path = "src/lib.rs"
 [dependencies]
 anyhow = "1"
 ndarray = "0.17"
-ort = { version = "=2.0.0-rc.15", features = ["ndarray"] }
+ort = { version = "=2.0.0-rc.15", features = ["ndarray", "webgpu"] }
 reqwest = { workspace = true, features = ["blocking"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
