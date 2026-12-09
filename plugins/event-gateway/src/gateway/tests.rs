@@ -9,6 +9,7 @@ use super::http::{cors_headers, parse_http_request};
 use super::server::reconcile_connections;
 use super::topics::{matches_topics, query_topics};
 use super::websocket::{handshake_response, WsEndpoint};
+use super::widgets::widget_page_csp;
 use serde_json::json;
 use std::collections::HashMap;
 
@@ -392,6 +393,24 @@ fn document_topics_follow_behavior_families() {
     );
     assert_eq!(document_topics("ranking"), document_topics("reveal"));
     assert_eq!(document_topics("explode"), None);
+}
+
+#[test]
+fn widget_csp_hashes_the_inline_importmap_instead_of_unsafe_inline() {
+    let html = br#"<script type="importmap">{"imports":{"vue":"./vue.js"}}</script>"#;
+    let csp = widget_page_csp(html);
+    // SHA-256 of the exact importmap text, base64 — the one inline script
+    // the bundle needs, allowlisted by hash instead of 'unsafe-inline'.
+    assert!(
+        csp.contains("script-src 'self' 'sha256-glA1rVUMbBM144r6ZCSdmly2jQH+Rehkl1EB1A8YSgg=';"),
+        "{csp}"
+    );
+    assert!(!csp.contains("script-src 'self' 'unsafe-inline'"), "{csp}");
+    // Pages without an importmap keep the plain strict policy.
+    assert_eq!(
+        widget_page_csp(b"<html></html>"),
+        super::widgets::WIDGET_PAGE_CSP
+    );
 }
 
 #[test]

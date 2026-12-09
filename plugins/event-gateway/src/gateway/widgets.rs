@@ -24,6 +24,62 @@ pub(crate) const WIDGETS_PREFIX: &str = "/widgets/";
 /// network or read anything beyond same-origin event streams and images.
 pub(crate) const WIDGET_PAGE_CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 
+/// CSP for a served widget HTML body. The bundle pages carry one inline
+/// importmap (browsers do not fetch external ones); instead of opening
+/// `script-src` to `'unsafe-inline'`, its exact SHA-256 is allowlisted.
+pub(crate) fn widget_page_csp(body: &[u8]) -> String {
+    match importmap_hash(body) {
+        Some(hash) => WIDGET_PAGE_CSP.replace(
+            "script-src 'self';",
+            &format!("script-src 'self' 'sha256-{hash}';"),
+        ),
+        None => WIDGET_PAGE_CSP.to_owned(),
+    }
+}
+
+/// SHA-256 (base64) of the first inline importmap script's exact text.
+fn importmap_hash(body: &[u8]) -> Option<String> {
+    use sha2::Digest;
+    let open_tag = b"<script type=\"importmap\">";
+    let start = find_subslice(body, open_tag)? + open_tag.len();
+    let end = find_subslice(&body[start..], b"</script>")? + start;
+    let digest = sha2::Sha256::digest(&body[start..end]);
+    Some(base64_encode(&digest))
+}
+
+fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
+}
+
+fn base64_encode(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut encoded = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let escaped = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
+        let triple =
+            u32::from(escaped[0]) << 16 | u32::from(escaped[1]) << 8 | u32::from(escaped[2]);
+        encoded.push(ALPHABET[(triple >> 18) as usize & 63] as char);
+        encoded.push(ALPHABET[(triple >> 12) as usize & 63] as char);
+        encoded.push(if chunk.len() > 1 {
+            ALPHABET[(triple >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        encoded.push(if chunk.len() > 2 {
+            ALPHABET[triple as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    encoded
+}
+
 /// Resolves the topics a widget document (by id) may subscribe to, from
 /// the behavior stored in its manifest next to the served bundle.
 /// `None` means no such (valid) document.
@@ -259,6 +315,7 @@ pub(crate) async fn serve_widget_request(
     let file_name = segments.last().map(String::as_str).unwrap_or_default();
     let content_type = widget_content_type(file_name);
     if content_type.starts_with("text/html") {
+        let csp = widget_page_csp(&body);
         return write_http_response_with_headers(
             stream,
             200,
@@ -267,7 +324,7 @@ pub(crate) async fn serve_widget_request(
             &body,
             origin,
             &state.config,
-            &[("Content-Security-Policy", WIDGET_PAGE_CSP)],
+            &[("Content-Security-Policy", csp.as_str())],
         )
         .await;
     }
