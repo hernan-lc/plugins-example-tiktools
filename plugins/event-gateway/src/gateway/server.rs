@@ -217,10 +217,35 @@ async fn handle_connection(stream: TcpStream, state: Arc<GatewayState>) -> io::R
                 origin.as_deref(),
                 version,
                 WsEndpoint::Full,
+                None,
             )
             .await
         }
         ("GET", "/ws/widgets") => {
+            let doc_id = query
+                .split('&')
+                .find_map(|pair| pair.strip_prefix("doc="))
+                .map(str::to_owned);
+            let allowed_topics = match doc_id {
+                Some(doc_id) => {
+                    match super::widgets::document_allowed_topics(&state.config, &doc_id).await {
+                        Some(topics) => Some(topics),
+                        None => {
+                            return write_http_response(
+                                &mut stream,
+                                404,
+                                "Not Found",
+                                "text/plain; charset=utf-8",
+                                b"document not found\n",
+                                origin.as_deref(),
+                                &state.config,
+                            )
+                            .await;
+                        }
+                    }
+                }
+                None => None,
+            };
             websocket_connection(
                 stream,
                 state,
@@ -228,6 +253,7 @@ async fn handle_connection(stream: TcpStream, state: Arc<GatewayState>) -> io::R
                 origin.as_deref(),
                 version,
                 WsEndpoint::Widgets,
+                allowed_topics,
             )
             .await
         }

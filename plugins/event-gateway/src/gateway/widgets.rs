@@ -8,7 +8,7 @@
 //! like `/health` — but still loopback-only behind the standard origin check.
 
 use super::config::GatewayConfig;
-use super::http::write_http_response;
+use super::http::{write_http_response, write_http_response_with_headers};
 use super::state::GatewayState;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -17,6 +17,40 @@ use tokio::io::BufStream;
 use tokio::net::TcpStream;
 
 pub(crate) const WIDGETS_PREFIX: &str = "/widgets/";
+
+/// CSP for widget pages. Compiled template modules are same-origin files;
+/// user scripts (future opt-in) must not be able to call out to the
+/// network or read anything beyond same-origin event streams and images.
+pub(crate) const WIDGET_PAGE_CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+
+/// Resolves the topics a widget document (by id) may subscribe to, from
+/// the behavior stored in its manifest next to the served bundle.
+/// `None` means no such (valid) document.
+pub(crate) async fn document_allowed_topics(
+    config: &GatewayConfig,
+    doc_id: &str,
+) -> Option<Vec<String>> {
+    if doc_id.is_empty()
+        || doc_id.len() > 64
+        || !doc_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    {
+        return None;
+    }
+    let root = widgets_root(config)?;
+    let path = root
+        .join("cloud-overlay")
+        .join("documents")
+        .join(format!("{doc_id}.json"));
+    let bytes = tokio::fs::read(&path).await.ok()?;
+    let manifest: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    let behavior_type = manifest
+        .get("behavior")
+        .and_then(|behavior| behavior.get("type"))
+        .and_then(serde_json::Value::as_str)?;
+    super::auth::document_topics(behavior_type)
+}
 pub(crate) const WIDGETS_INDEX: &str = "/widgets";
 
 const WIDGET_INDEX_HTML: &str = r#"<!doctype html>
@@ -48,7 +82,14 @@ pub(crate) fn is_widget_index(path: &str) -> bool {
 fn is_widget_name(name: &str) -> bool {
     matches!(
         name,
-        "follow" | "gift" | "chat" | "share" | "subscribe" | "likes" | "ranking" | "overlay"
+        "follow"
+            | "gift"
+            | "chat"
+            | "share"
+            | "subscribe"
+            | "likes"
+            | "ranking"
+            | "overlay"
             | "cloud-overlay"
     )
 }
@@ -177,7 +218,7 @@ pub(crate) async fn serve_widget_request(
     origin: Option<&str>,
 ) -> io::Result<()> {
     if is_widget_index(request_path) {
-        return write_http_response(
+        return write_http_response_with_headers(
             stream,
             200,
             "OK",
@@ -185,6 +226,7 @@ pub(crate) async fn serve_widget_request(
             WIDGET_INDEX_HTML.as_bytes(),
             origin,
             &state.config,
+            &[("Content-Security-Policy", WIDGET_PAGE_CSP)],
         )
         .await;
     }
@@ -214,11 +256,25 @@ pub(crate) async fn serve_widget_request(
         Err(_) => return write_widget_404(stream, &state.config, origin).await,
     };
     let file_name = segments.last().map(String::as_str).unwrap_or_default();
+    let content_type = widget_content_type(file_name);
+    if content_type.starts_with("text/html") {
+        return write_http_response_with_headers(
+            stream,
+            200,
+            "OK",
+            content_type,
+            &body,
+            origin,
+            &state.config,
+            &[("Content-Security-Policy", WIDGET_PAGE_CSP)],
+        )
+        .await;
+    }
     write_http_response(
         stream,
         200,
         "OK",
-        widget_content_type(file_name),
+        content_type,
         &body,
         origin,
         &state.config,

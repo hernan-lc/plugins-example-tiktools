@@ -21,6 +21,27 @@ pub(crate) const WIDGET_TOPICS: &[&str] = &[
     "live.disconnected",
 ];
 
+/// True only when the request origin is the gateway's own loopback origin
+/// (the origin widget pages are served from). Unlike [`origin_allowed`],
+/// an absent origin never qualifies: non-browser clients must still
+/// authenticate with a token.
+pub(crate) fn self_origin(origin: Option<&str>, config: &GatewayConfig) -> bool {
+    origin.is_some_and(|origin| self_origins(config).iter().any(|own| own == origin))
+}
+
+/// Topics a widget document's behavior may subscribe to, mirroring the
+/// runtime's behavior routing. `None` for unknown behavior types, which
+/// the document endpoint refuses instead of guessing.
+pub(crate) fn document_topics(behavior_type: &str) -> Option<Vec<String>> {
+    let topics: &[&str] = match behavior_type {
+        "alert" | "gift-combo" | "chat-list" => &["live.event", "event.gap"],
+        "leaderboard" => &["live.likes-ranking-full", "live.disconnected", "event.gap"],
+        "ranking" | "reveal" => &["ranking.updated", "competition.result", "event.gap"],
+        _ => return None,
+    };
+    Some(topics.iter().map(|topic| topic.to_string()).collect())
+}
+
 pub(crate) fn widget_topics_allowed(topics: &[String]) -> bool {
     topics
         .iter()

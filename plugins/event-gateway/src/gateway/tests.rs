@@ -1,6 +1,8 @@
 //! Event gateway unit tests.
 
-use super::auth::{origin_allowed, tokens_equal, widget_topics_allowed};
+use super::auth::{
+    document_topics, origin_allowed, self_origin, tokens_equal, widget_topics_allowed,
+};
 use super::config::persist_generated_credentials;
 use super::config::{settings_path_for, GatewayConfig, DEFAULT_ORIGIN, DEFAULT_PORT};
 use super::http::{cors_headers, parse_http_request};
@@ -357,6 +359,37 @@ fn self_loopback_origins_are_allowed_without_config() {
     assert!(!origin_allowed(Some("https://evil.example"), &config));
     assert!(!origin_allowed(Some("http://127.0.0.1:9"), &config));
     assert!(origin_allowed(None, &config));
+}
+
+#[test]
+fn self_origin_requires_the_gateway_own_origin() {
+    let config = GatewayConfig::from_settings(&json!({})).unwrap();
+    let own = format!("http://127.0.0.1:{}", config.port);
+    assert!(self_origin(Some(&own), &config));
+    assert!(self_origin(Some(super::config::DEFAULT_ORIGIN), &config) == false);
+    assert!(!self_origin(Some("https://evil.example"), &config));
+    assert!(!self_origin(None, &config));
+}
+
+#[test]
+fn document_topics_follow_behavior_families() {
+    let live: Vec<String> = ["live.event", "event.gap"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    assert_eq!(document_topics("alert"), Some(live.clone()));
+    assert_eq!(document_topics("gift-combo"), Some(live.clone()));
+    assert_eq!(document_topics("chat-list"), Some(live));
+    assert_eq!(
+        document_topics("leaderboard"),
+        Some(vec![
+            "live.likes-ranking-full".to_string(),
+            "live.disconnected".to_string(),
+            "event.gap".to_string(),
+        ])
+    );
+    assert_eq!(document_topics("ranking"), document_topics("reveal"));
+    assert_eq!(document_topics("explode"), None);
 }
 
 #[test]

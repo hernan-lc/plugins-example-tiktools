@@ -92,9 +92,36 @@ pub(crate) async fn write_http_response(
     origin: Option<&str>,
     config: &GatewayConfig,
 ) -> io::Result<()> {
+    write_http_response_with_headers(
+        stream,
+        status,
+        reason,
+        content_type,
+        body,
+        origin,
+        config,
+        &[],
+    )
+    .await
+}
+
+pub(crate) async fn write_http_response_with_headers(
+    stream: &mut BufStream<TcpStream>,
+    status: u16,
+    reason: &str,
+    content_type: &str,
+    body: &[u8],
+    origin: Option<&str>,
+    config: &GatewayConfig,
+    extra_headers: &[(&str, &str)],
+) -> io::Result<()> {
     let cors = cors_headers(origin, config);
+    let mut extra = String::new();
+    for (name, value) in extra_headers {
+        extra.push_str(&format!("{name}: {value}\r\n"));
+    }
     let response = format!(
-        "HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n{cors}\r\n",
+        "HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n{cors}{extra}\r\n",
         body.len()
     );
     stream.write_all(response.as_bytes()).await?;
