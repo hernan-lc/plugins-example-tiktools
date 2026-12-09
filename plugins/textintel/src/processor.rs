@@ -134,12 +134,11 @@ fn lock_warmup(slot: &Mutex<EngineWarmup>) -> MutexGuard<'_, EngineWarmup> {
 
 fn spawn_warmup_thread(slot: Arc<Mutex<EngineWarmup>>, mode: EngineMode) {
     std::thread::spawn(move || {
-        let outcome = build_engine(mode).map(|engine| {
+        let outcome = build_engine(mode).inspect(|engine| {
             // Pay lazy first-use costs (provider/resource initialization
             // inside the first analyze, ~0.8s measured) here, not on the
             // first real event after the build lands.
             let _ = engine.analyze("warm up");
-            engine
         });
         let mut guard = lock_warmup(&slot);
         *guard = match outcome {

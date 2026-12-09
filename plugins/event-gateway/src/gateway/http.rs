@@ -105,6 +105,7 @@ pub(crate) async fn write_http_response(
     .await
 }
 
+#[allow(clippy::too_many_arguments)] // fixed-shape HTTP response writer; call sites pass a complete head
 pub(crate) async fn write_http_response_with_headers(
     stream: &mut BufStream<TcpStream>,
     status: u16,
