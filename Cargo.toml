@@ -18,8 +18,8 @@ members = [
 resolver = "2"
 
 [workspace.dependencies]
-tiktools-plugin-sdk = { git = "https://github.com/nglmercer/TikTools-app", rev = "172f9ebcc8deb236acecf5ea4681eaf26f371ad3" }
-tiktools-plugin-api = { git = "https://github.com/nglmercer/TikTools-app", rev = "172f9ebcc8deb236acecf5ea4681eaf26f371ad3" }
+tiktools-plugin-sdk = { git = "https://github.com/nglmercer/TikTools-app", rev = "a680327c8d1a86cae0568b58dad7fae82de3ffd9" }
+tiktools-plugin-api = { git = "https://github.com/nglmercer/TikTools-app", rev = "a680327c8d1a86cae0568b58dad7fae82de3ffd9" }
 serde_json = "1.0.154"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "sync", "macros", "time", "net", "io-util", "io-std", "fs"] }

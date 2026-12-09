@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "id": "tiktools.event-gateway",
   "name": "Event Gateway",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "tiktools",
   "license": "MIT",
   "engines": { "tiktools": ">=0.3.3, <5.0.0" },

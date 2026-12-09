@@ -163,7 +163,7 @@ mod tests {
         let manifest = tiktools_plugin_api::manifest::PluginManifest::from_json_str(&source)
             .unwrap_or_else(|error| panic!("manifest should parse: {error}"));
         assert_eq!(manifest.id, "textintel");
-        assert_eq!(manifest.version.to_string(), "0.3.0");
+        assert_eq!(manifest.version.to_string(), "0.4.0");
         assert_eq!(manifest.processor_types.len(), 2);
         assert!(manifest
             .capabilities

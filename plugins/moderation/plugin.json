@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "id": "moderation",
   "name": "Neural Moderation",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "tiktools",
   "license": "MIT",
   "description": "Chat moderation severity classifier (low/medium/high): textintel preprocessing plus the local d1-omni decision model.",
