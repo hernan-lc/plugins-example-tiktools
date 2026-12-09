@@ -153,19 +153,25 @@ release. Inputs: `tag` (required, must not exist), optional `name`, `plugins`
 (for example `sonicboom,sonora`; empty builds all), `tiktools_ref` (defaults to
 the rev pinned in `Cargo.toml`), `prerelease` and `draft`.
 
-Like TikTools-app, releases are built on the fork
-(`hernan-lc/plugins-example-tiktools`, whose Actions are enabled) and
-**published into this canonical repository**: the fork sets the
-`RELEASE_REPO` repository variable to `nglmercer/plugins-example-tiktools`
-and holds a `RELEASE_REPO_TOKEN` secret. That secret must be a classic PAT
-with `repo` scope owned by the canonical account — a `gh` CLI OAuth token
-does not work from Actions (`403 Resource not accessible by integration`
-at publish time, verified 2026-12-09). The publish job fails fast when
-the variable and token disagree, and the CLI resolves its target from
-`RELEASE_REPO` everywhere a release is viewed or created. Running the
-workflow directly here works unchanged (defaults to this repository), but
-the canonical `nglmercer` account's Actions are currently billing-locked,
-so dispatch on the fork instead.
+The workflow publishes into **the repository it runs on** — no cross-repo
+tokens. Releases are built on the fork
+(`hernan-lc/plugins-example-tiktools`, whose Actions are enabled; the
+canonical `nglmercer` account's Actions are billing-locked, and a `gh` CLI
+OAuth token cannot publish cross-repo from Actions), then mirrored into
+this canonical repository with anyone's `gh` login:
+
+```bash
+bun scripts/release/mirror.ts --tag v1.0.0           # fork -> canonical
+bun scripts/release/mirror.ts --tag v1.0.0 --dry-run # preview the plan
+bun scripts/release/mirror.ts --tag v1.0.0 --force   # recreate if diverged
+```
+
+The mirror downloads the source release's assets, verifies them against
+its `SHA256SUMS.txt`, and recreates the release here with the same tag,
+title, notes, and target commit (or uploads only missing assets when the
+target already matches in part, and refuses to overwrite differing
+assets without `--force`). So anyone with a fork can build a release;
+only the mirror step needs write access to the canonical repository.
 
 ### Versioning model
 

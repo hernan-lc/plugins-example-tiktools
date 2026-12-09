@@ -102,19 +102,3 @@ describe('release workflow', () => {
   });
 });
 
-describe('release workflow cross-repo publishing', () => {
-  test('defaults to this repository but honors the RELEASE_REPO variable', () => {
-    const parsed = workflow as unknown as {
-      env: Record<string, string>;
-      jobs: { publish: { env: Record<string, string>; steps: Array<{ name?: string; run?: string }> } };
-    };
-    expect(parsed.env.RELEASE_REPO).toContain('vars.RELEASE_REPO');
-    expect(parsed.env.RELEASE_REPO).toContain('github.repository');
-    expect(parsed.env.GH_TOKEN).toContain('secrets.RELEASE_REPO_TOKEN');
-    const publish = parsed.jobs.publish;
-    expect(publish.env.RELEASE_REPO).toContain('vars.RELEASE_REPO');
-    expect(publish.env.GH_TOKEN).toContain('secrets.RELEASE_REPO_TOKEN');
-    const guard = publish.steps.find((step) => step.name === 'Check publication configuration');
-    expect(guard?.run).toContain('RELEASE_REPO_TOKEN');
-  });
-});
