@@ -113,7 +113,19 @@ enum EngineWarmup {
     Idle,
     Loading,
     Ready(EngineMode, Box<textintel::TextIntelligence>),
-    Failed(EngineMode),
+    Failed(EngineMode, String),
+}
+
+/// Observable warmup state for progress reporting. `Ready` covers both an
+/// engine already installed by enrichment and one warmed in the background
+/// slot but not yet taken, so the process `poll` can report full readiness
+/// without consuming the engine.
+#[derive(Debug, Clone, PartialEq)]
+pub enum WarmupSnapshot {
+    Idle,
+    Loading,
+    Ready(EngineMode),
+    Failed(EngineMode, String),
 }
 
 fn lock_warmup(slot: &Mutex<EngineWarmup>) -> MutexGuard<'_, EngineWarmup> {
@@ -137,7 +149,7 @@ fn spawn_warmup_thread(slot: Arc<Mutex<EngineWarmup>>, mode: EngineMode) {
                     "textintel: engine warmup for {} failed: {error}",
                     mode.as_str()
                 );
-                EngineWarmup::Failed(mode)
+                EngineWarmup::Failed(mode, error.to_string())
             }
         };
     });
@@ -213,7 +225,7 @@ impl TextIntelProcessor {
         let spawn = {
             let mut slot = lock_warmup(&self.warmup);
             let spawn = matches!(&*slot, EngineWarmup::Idle)
-                || matches!(&*slot, EngineWarmup::Failed(failed) if *failed == mode);
+                || matches!(&*slot, EngineWarmup::Failed(failed, _) if *failed == mode);
             if spawn {
                 *slot = EngineWarmup::Loading;
             }
@@ -221,6 +233,24 @@ impl TextIntelProcessor {
         };
         if spawn {
             spawn_warmup_thread(Arc::clone(&self.warmup), mode);
+        }
+    }
+
+    /// Non-consuming warmup state for progress reporting (the process
+    /// `poll`). An installed engine wins over the background slot; a
+    /// warmed-but-untaken engine in the slot also reports `Ready`, which
+    /// is correct readiness even though enrichment has not consumed it
+    /// yet. Direct library callers that never call [`Self::start_warmup`]
+    /// keep the synchronous lazy build in `ensure_engine` untouched.
+    pub fn warmup_snapshot(&self) -> WarmupSnapshot {
+        if let Some((mode, _)) = &self.engine {
+            return WarmupSnapshot::Ready(*mode);
+        }
+        match &*lock_warmup(&self.warmup) {
+            EngineWarmup::Idle => WarmupSnapshot::Idle,
+            EngineWarmup::Loading => WarmupSnapshot::Loading,
+            EngineWarmup::Ready(mode, _) => WarmupSnapshot::Ready(*mode),
+            EngineWarmup::Failed(mode, error) => WarmupSnapshot::Failed(*mode, error.clone()),
         }
     }
 
@@ -245,7 +275,7 @@ impl TextIntelProcessor {
                 EngineWarmup::Ready(warmed, _) if *warmed == mode => Step::TakeWarmed,
                 EngineWarmup::Ready(..) => Step::BuildNow,
                 EngineWarmup::Loading => Step::PassThrough,
-                EngineWarmup::Failed(failed) if *failed == mode => Step::RetryInBackground,
+                EngineWarmup::Failed(failed, _) if *failed == mode => Step::RetryInBackground,
                 _ => Step::BuildNow,
             }
         };
@@ -747,7 +777,8 @@ mod tests {
     #[test]
     fn warmup_failure_retries_in_background_on_next_event() {
         let mut processor = processor();
-        *lock_warmup(&processor.warmup) = EngineWarmup::Failed(EngineMode::ProductionLocalLite);
+        *lock_warmup(&processor.warmup) =
+            EngineWarmup::Failed(EngineMode::ProductionLocalLite, "boom".to_owned());
         let mut logs = Vec::new();
         let (annotations, views) = processor
             .enrich_texts(&settings_json(), "hello", "Viewer", "viewer", &mut logs)
@@ -758,6 +789,56 @@ mod tests {
             &*lock_warmup(&processor.warmup),
             EngineWarmup::Loading
         ));
+    }
+
+    #[test]
+    fn warmup_snapshot_reports_loading_ready_and_failed_without_consuming() {
+        let processor = processor();
+        assert_eq!(processor.warmup_snapshot(), WarmupSnapshot::Idle);
+
+        *lock_warmup(&processor.warmup) = EngineWarmup::Loading;
+        assert_eq!(processor.warmup_snapshot(), WarmupSnapshot::Loading);
+
+        // A warmed engine waiting in the slot reads as ready (full
+        // readiness for progress), and peeking must not consume it:
+        // enrichment still takes it afterwards.
+        *lock_warmup(&processor.warmup) = EngineWarmup::Ready(
+            EngineMode::ProductionLocalLite,
+            Box::new(build_engine(EngineMode::Default).unwrap()),
+        );
+        assert_eq!(
+            processor.warmup_snapshot(),
+            WarmupSnapshot::Ready(EngineMode::ProductionLocalLite)
+        );
+        assert!(matches!(
+            &*lock_warmup(&processor.warmup),
+            EngineWarmup::Ready(..)
+        ));
+
+        *lock_warmup(&processor.warmup) =
+            EngineWarmup::Failed(EngineMode::ProductionLocalLite, "build exploded".to_owned());
+        assert_eq!(
+            processor.warmup_snapshot(),
+            WarmupSnapshot::Failed(
+                EngineMode::ProductionLocalLite,
+                "build exploded".to_owned()
+            )
+        );
+    }
+
+    #[test]
+    fn warmup_snapshot_reports_installed_engine_as_ready() {
+        let mut processor = processor();
+        let mut logs = Vec::new();
+        // Synchronous direct-library build (no background warmup started):
+        // the installed engine still reports ready.
+        processor
+            .enrich_texts(&settings_json(), "hello", "Viewer", "viewer", &mut logs)
+            .unwrap();
+        assert_eq!(
+            processor.warmup_snapshot(),
+            WarmupSnapshot::Ready(EngineMode::ProductionLocalLite)
+        );
     }
 
     #[test]

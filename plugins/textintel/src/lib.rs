@@ -19,6 +19,6 @@ pub mod settings;
 
 pub use cache::BoundedCache;
 pub use mapping::INTEL_SCHEMA_VERSION;
-pub use processor::{build_engine, TextIntelProcessor};
+pub use processor::{build_engine, TextIntelProcessor, WarmupSnapshot};
 pub use repetition::{repetition_tts_decision, RepetitionTracker};
 pub use settings::{EmojiMode, EngineMode, TextIntelSettings};

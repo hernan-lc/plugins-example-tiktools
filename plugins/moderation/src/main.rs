@@ -45,7 +45,74 @@ struct ModerationPlugin {
     /// enrichment passes through until the classifier is ready.
     loader: Arc<BackgroundLoader<Arc<Mutex<ModerationClassifier>>>>,
     download: Arc<Mutex<DownloadState>>,
-    last_progress: Option<(String, u64)>,
+    last_progress: Option<String>,
+}
+
+/// Maps the download and classifier-loader states to the host progress
+/// shape. Full readiness only: `ready` requires the classifier itself,
+/// not merely downloaded files. Fractional `progress` (0..=1) is reported
+/// for downloads and ready; there is no `percent` field (the host parser
+/// requires `progress`).
+fn moderation_progress_report(
+    download: &DownloadState,
+    classifier: &LoaderSnapshot,
+    model_present: bool,
+) -> Option<(&'static str, Option<f32>, String)> {
+    match download {
+        DownloadState::Downloading { written, total, .. } => {
+            let percent = if *total > 0 {
+                (written * 100 / total).min(100)
+            } else {
+                0
+            };
+            let fraction = if *total > 0 {
+                (*written as f32 / *total as f32).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            return Some((
+                "downloading",
+                Some(fraction),
+                format!("Downloading moderation model ({percent}%)"),
+            ));
+        }
+        DownloadState::Failed(error) => {
+            return Some((
+                "failed",
+                None,
+                format!("Moderation model download failed: {error}"),
+            ));
+        }
+        DownloadState::Idle | DownloadState::Ready => {}
+    }
+    match classifier {
+        LoaderSnapshot::Loading => Some((
+            "loading",
+            None,
+            "Loading moderation classifier".to_owned(),
+        )),
+        LoaderSnapshot::Ready => Some((
+            "ready",
+            Some(1.0),
+            "Moderation model is ready".to_owned(),
+        )),
+        LoaderSnapshot::Failed(error) => Some((
+            "failed",
+            None,
+            format!("Moderation classifier failed to load: {error}"),
+        )),
+        LoaderSnapshot::NotStarted => {
+            if model_present || matches!(download, DownloadState::Ready) {
+                Some((
+                    "loading",
+                    None,
+                    "Loading moderation classifier".to_owned(),
+                ))
+            } else {
+                None
+            }
+        }
+    }
 }
 
 impl ModerationPlugin {
@@ -153,24 +220,51 @@ impl ModerationPlugin {
                 json!({"name": file.name, "size": file.size, "present": present})
             })
             .collect();
+        // Start the background load when the files are present but the
+        // loader was never triggered (e.g. a download that just finished),
+        // so status reports true readiness instead of a stale snapshot.
+        // A failed loader is left alone here: enrichment retries it, and
+        // status must keep reporting the failure until then.
+        if self.loader.snapshot() == LoaderSnapshot::NotStarted {
+            let _ = self.classifier_pass_through();
+        }
+        let classifier = self.loader.snapshot();
+        let (classifier_status, classifier_error) = match &classifier {
+            LoaderSnapshot::NotStarted => ("not-started", None),
+            LoaderSnapshot::Loading => ("loading", None),
+            LoaderSnapshot::Ready => ("ready", None),
+            LoaderSnapshot::Failed(error) => ("failed", Some(error.clone())),
+        };
+        let present = model::model_present(&model_dir);
+        // Overall status is full readiness: `ready` only once the
+        // classifier is loaded, `loading` while it warms up.
         let (status, detail) = match &state {
-            DownloadState::Idle => {
-                if model::model_present(&model_dir) {
-                    ("ready", json!(null))
-                } else {
-                    ("missing", json!(null))
-                }
-            }
             DownloadState::Downloading { file, written, total } => (
                 "downloading",
                 json!({"file": file, "written": written, "total": total}),
             ),
-            DownloadState::Ready => ("ready", json!(null)),
             DownloadState::Failed(error) => ("failed", json!({"error": error})),
+            DownloadState::Idle | DownloadState::Ready => match &classifier {
+                LoaderSnapshot::Loading => ("loading", json!({"modelPresent": present})),
+                LoaderSnapshot::Ready => ("ready", json!(null)),
+                LoaderSnapshot::Failed(error) => {
+                    ("failed", json!({"error": error, "modelPresent": present}))
+                }
+                LoaderSnapshot::NotStarted => {
+                    if present {
+                        ("loading", json!({"modelPresent": present}))
+                    } else {
+                        ("missing", json!(null))
+                    }
+                }
+            },
         };
         Ok(ActionResult::summary(format!("Moderation model: {status}")).result(json!({
             "status": status,
             "detail": detail,
+            "classifierStatus": classifier_status,
+            "classifierError": classifier_error,
+            "classifierReady": classifier_status == "ready",
             "files": files,
             "modelDir": model_dir,
         })))
@@ -200,43 +294,51 @@ impl ModerationPlugin {
             .result(evidence.to_json()))
     }
 
-    /// Edge-triggered progress: one event per percent while downloading,
-    /// one for each terminal state, nothing while idle.
+    /// Edge-triggered progress over the whole readiness arc: one event
+    /// per percent while downloading, then loading while the classifier
+    /// warms up, one terminal ready/failed event, nothing while missing.
     fn progress_event(&mut self) -> Option<PluginEvent> {
-        let state = self.download.lock().expect("download state").clone();
-        let (status, percent, message) = match &state {
-            DownloadState::Downloading { written, total, .. } => {
-                let percent = if *total > 0 {
-                    (written * 100 / total).min(100)
-                } else {
-                    0
-                };
-                (
-                    "downloading",
-                    percent,
-                    format!("Downloading moderation model ({percent}%)"),
-                )
-            }
-            DownloadState::Ready => ("ready", 100, "Moderation model is ready".to_owned()),
-            DownloadState::Failed(error) => (
-                "failed",
-                100,
-                format!("Moderation model download failed: {error}"),
-            ),
-            DownloadState::Idle => return None,
+        let download = self.download.lock().expect("download state").clone();
+        // Start the background load when files are present but the loader
+        // was never triggered (a download that just finished), so the arc
+        // reaches `loading` without waiting for the next chat event. Only
+        // from `NotStarted`: retrying a `Failed` loader here would flip
+        // failed -> loading every poll and hide the failure; enrichment
+        // owns the retry.
+        if !matches!(download, DownloadState::Downloading { .. })
+            && self.loader.snapshot() == LoaderSnapshot::NotStarted
+        {
+            let _ = self.classifier_pass_through();
+        }
+        let classifier = self.loader.snapshot();
+        let model_present = classifier == LoaderSnapshot::NotStarted
+            && self
+                .model_dir()
+                .is_ok_and(|dir| model::model_present(&dir));
+        let Some((status, progress, message)) =
+            moderation_progress_report(&download, &classifier, model_present)
+        else {
+            self.last_progress = None;
+            return None;
         };
-        let key = (status.to_owned(), percent);
-        if self.last_progress.as_ref() == Some(&key) {
+        let bucket = progress
+            .map(|value| ((value * 100.0).round() as u32).to_string())
+            .unwrap_or_else(|| "-".to_owned());
+        let fingerprint = format!("{status}|{bucket}|{message}");
+        if self.last_progress.as_deref() == Some(fingerprint.as_str()) {
             return None;
         }
-        self.last_progress = Some(key);
+        self.last_progress = Some(fingerprint);
+        let mut data = json!({
+            "status": status,
+            "message": message,
+        });
+        if let Some(progress) = progress {
+            data["progress"] = json!(progress);
+        }
         Some(PluginEvent {
             event_type: "plugin.progress".to_owned(),
-            data: json!({
-                "status": status,
-                "percent": percent,
-                "message": message,
-            }),
+            data,
         })
     }
 }
@@ -414,6 +516,9 @@ fn read_event_path<'a>(event: &'a Value, path: &str) -> Option<&'a Value> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
     #[test]
     fn manifest_declares_moderation_processors_and_actions() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("plugin.json");
@@ -437,6 +542,114 @@ mod tests {
             .capabilities
             .iter()
             .any(|capability| capability == "events.enrich"));
+        assert!(manifest
+            .capabilities
+            .iter()
+            .any(|capability| capability == "ui.progress"));
+    }
+
+    #[test]
+    fn progress_report_covers_the_full_readiness_arc() {
+        // Downloading reports the fractional progress the host parser
+        // accepts (never a `percent` field), ahead of any loader state.
+        let downloading = DownloadState::Downloading {
+            file: "model.onnx".to_owned(),
+            written: 50,
+            total: 100,
+        };
+        let (status, progress, message) =
+            moderation_progress_report(&downloading, &LoaderSnapshot::NotStarted, false)
+                .unwrap();
+        assert_eq!(status, "downloading");
+        assert_eq!(progress, Some(0.5));
+        assert!(message.contains("50%"), "{message}");
+
+        // A failed download is terminal progress, ahead of the loader.
+        let (status, progress, message) = moderation_progress_report(
+            &DownloadState::Failed("connection reset".to_owned()),
+            &LoaderSnapshot::NotStarted,
+            false,
+        )
+        .unwrap();
+        assert_eq!(status, "failed");
+        assert_eq!(progress, None);
+        assert!(message.contains("connection reset"), "{message}");
+
+        // Downloaded files alone are NOT ready: the classifier must load.
+        let (status, progress, _) = moderation_progress_report(
+            &DownloadState::Ready,
+            &LoaderSnapshot::Loading,
+            true,
+        )
+        .unwrap();
+        assert_eq!(status, "loading");
+        assert_eq!(progress, None);
+
+        let (status, progress, _) = moderation_progress_report(
+            &DownloadState::Ready,
+            &LoaderSnapshot::Ready,
+            true,
+        )
+        .unwrap();
+        assert_eq!(status, "ready");
+        assert_eq!(progress, Some(1.0));
+
+        // A loader failure is reported once, with its error.
+        let (status, _, message) = moderation_progress_report(
+            &DownloadState::Idle,
+            &LoaderSnapshot::Failed("session exploded".to_owned()),
+            true,
+        )
+        .unwrap();
+        assert_eq!(status, "failed");
+        assert!(message.contains("session exploded"), "{message}");
+
+        // Nothing downloaded and nothing loading: stay silent.
+        assert!(
+            moderation_progress_report(
+                &DownloadState::Idle,
+                &LoaderSnapshot::NotStarted,
+                false,
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn progress_events_are_edge_triggered_with_fractional_progress() {
+        let mut plugin = ModerationPlugin::default();
+        *plugin.download.lock().unwrap() = DownloadState::Downloading {
+            file: "model.onnx".to_owned(),
+            written: 1,
+            total: 4,
+        };
+        let event = plugin.progress_event().expect("first download tick emits");
+        assert_eq!(event.event_type, "plugin.progress");
+        assert_eq!(event.data["status"], "downloading");
+        assert_eq!(event.data["progress"], 0.25);
+        assert!(event.data.get("percent").is_none());
+        // Same bucket again: no repeat.
+        assert!(plugin.progress_event().is_none());
+    }
+
+    #[test]
+    fn progress_event_reports_a_failed_classifier_load_once() {
+        let mut plugin = ModerationPlugin::default();
+        let _ = plugin
+            .loader
+            .try_get_or_start(|| Err("session exploded".to_owned()));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !matches!(plugin.loader.snapshot(), LoaderSnapshot::Failed(_)) {
+            assert!(Instant::now() < deadline, "load never settled as failed");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let event = plugin.progress_event().expect("failure emits once");
+        assert_eq!(event.data["status"], "failed");
+        assert!(event.data["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("session exploded"));
+        assert!(plugin.progress_event().is_none());
     }
 }
 
