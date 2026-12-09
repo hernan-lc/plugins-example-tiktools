@@ -153,6 +153,17 @@ release. Inputs: `tag` (required, must not exist), optional `name`, `plugins`
 (for example `sonicboom,sonora`; empty builds all), `tiktools_ref` (defaults to
 the rev pinned in `Cargo.toml`), `prerelease` and `draft`.
 
+Like TikTools-app, releases are built on the fork
+(`hernan-lc/plugins-example-tiktools`, whose Actions are enabled) and
+**published into this canonical repository**: the fork sets the
+`RELEASE_REPO` repository variable to `nglmercer/plugins-example-tiktools`
+and holds a `RELEASE_REPO_TOKEN` secret (contents write on the canonical
+repo). The publish job fails fast when they disagree, and the CLI resolves
+its target from `RELEASE_REPO` everywhere a release is viewed or created.
+Running the workflow directly here works unchanged (defaults to this
+repository), but the canonical `nglmercer` account's Actions minutes are
+not required for releases — dispatch on the fork instead.
+
 ### Versioning model
 
 The git tag (`v0.0.3`) is only a container: the real version of each plugin is

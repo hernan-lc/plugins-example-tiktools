@@ -48,6 +48,15 @@ function env(name: string, fallback?: string): string {
   return value;
 }
 
+/** Repository the release is published to. Defaults to the repository the
+ * workflow itself runs in; the fork setup sets RELEASE_REPO to the canonical
+ * nglmercer repo so Actions can run on the fork while releases (and the
+ * installer-facing URLs in plugin manifests) stay canonical. Cross-repo
+ * publishing requires RELEASE_REPO_TOKEN (see release.yml). */
+function releaseRepository(): string {
+  return process.env.RELEASE_REPO ?? env('GITHUB_REPOSITORY');
+}
+
 function integerEnv(name: string, fallback: number): number {
   const raw = process.env[name];
   if (!raw) return fallback;
@@ -277,7 +286,7 @@ Commands:
 const commands: Record<string, () => void | Promise<void>> = {
   prepare() {
     const tag = validateTag(env('TAG'));
-    const exists = capture('gh', ['release', 'view', tag, '--repo', env('GITHUB_REPOSITORY')]);
+    const exists = capture('gh', ['release', 'view', tag, '--repo', releaseRepository()]);
     if (exists.ok) throw new Error(`A release for tag '${tag}' already exists`);
 
     const cargoToml = readFileSync(resolve('Cargo.toml'), 'utf8');
@@ -341,7 +350,7 @@ const commands: Record<string, () => void | Promise<void>> = {
     run(
       'gh',
       releaseCreateArgs({
-        repository: env('GITHUB_REPOSITORY'),
+        repository: releaseRepository(),
         tag: validateTag(env('TAG')),
         title: env('TITLE', ''),
         commit,

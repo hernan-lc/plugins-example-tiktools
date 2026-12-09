@@ -52,6 +52,11 @@ env:
   BUN_VERSION: 1.4.4
   RUSTUP_TOOLCHAIN: 1.100.1
   TIKTOOLS_REPOSITORY: nglmercer/TikTools-app
+  # Repository the release is published to. The fork sets this to the
+  # canonical nglmercer repo (with RELEASE_REPO_TOKEN); default is wherever
+  # the workflow runs.
+  RELEASE_REPO: ${{ vars.RELEASE_REPO || github.repository }}
+  GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN || github.token }}
 
 jobs:
   prepare:
@@ -72,7 +77,6 @@ jobs:
       - name: Resolve tag, TikTools revision and plugin selection
         id: resolve
         env:
-          GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           PLUGINS: ${{ inputs.plugins }}
           TIKTOOLS_REF: ${{ inputs.tiktools_ref }}
@@ -269,7 +273,22 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      # Releases may live in another repository (repository variable
+      # RELEASE_REPO; the fork publishes to the canonical nglmercer repo).
+      # Cross-repo publishing requires the RELEASE_REPO_TOKEN secret with
+      # Contents write on the target. Default: this repository, own token.
+      RELEASE_REPO: ${{ vars.RELEASE_REPO || github.repository }}
+      GH_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN || github.token }}
+      HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_REPO_TOKEN != '' }}
     steps:
+      - name: Check publication configuration
+        run: |
+          if [ "$RELEASE_REPO" != "$GITHUB_REPOSITORY" ] && [ "$HAS_RELEASE_TOKEN" != "true" ]; then
+            echo "::error::RELEASE_REPO=$RELEASE_REPO requires the RELEASE_REPO_TOKEN secret"
+            exit 1
+          fi
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
