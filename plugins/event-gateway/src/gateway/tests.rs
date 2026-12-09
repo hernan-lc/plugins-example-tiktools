@@ -366,7 +366,9 @@ fn self_origin_requires_the_gateway_own_origin() {
     let config = GatewayConfig::from_settings(&json!({})).unwrap();
     let own = format!("http://127.0.0.1:{}", config.port);
     assert!(self_origin(Some(&own), &config));
-    assert!(self_origin(Some(super::config::DEFAULT_ORIGIN), &config) == false);
+    let own_localhost = format!("http://localhost:{}", config.port);
+    assert!(self_origin(Some(&own_localhost), &config));
+    assert!(!self_origin(Some(super::config::DEFAULT_ORIGIN), &config));
     assert!(!self_origin(Some("https://evil.example"), &config));
     assert!(!self_origin(None, &config));
 }

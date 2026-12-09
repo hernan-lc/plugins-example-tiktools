@@ -63,13 +63,20 @@ pub(crate) fn origin_allowed(origin: Option<&str>, config: &GatewayConfig) -> bo
 /// `allowedOrigins` edits. Both loopback spellings are always safe here:
 /// the server only binds loopback, so a remote attacker can never mint
 /// traffic carrying one of these origins.
-pub(crate) fn self_origins(config: &GatewayConfig) -> [String; 2] {
+pub(crate) fn self_origins(config: &GatewayConfig) -> [String; 3] {
     let port = config.port;
     let bound = match config.bind {
         std::net::IpAddr::V4(addr) => format!("http://{addr}:{port}"),
         std::net::IpAddr::V6(addr) => format!("http://[{addr}]:{port}"),
     };
-    [format!("http://127.0.0.1:{port}"), bound]
+    // Both loopback spellings: copied OBS URLs use 127.0.0.1, but a user
+    // may hand-edit the host to localhost — either way the page was
+    // served by this gateway, which only ever binds loopback.
+    [
+        format!("http://127.0.0.1:{port}"),
+        format!("http://localhost:{port}"),
+        bound,
+    ]
 }
 
 pub(crate) fn authorization_token(headers: &HashMap<String, String>) -> Option<&str> {
