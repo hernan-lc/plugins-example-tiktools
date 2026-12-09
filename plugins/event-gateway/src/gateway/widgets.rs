@@ -27,7 +27,7 @@ pub(crate) const WIDGETS_PREFIX: &str = "/widgets/";
 /// remote origins still cannot embed (clickjacking), while the
 /// editor preview — in the desktop webview and in a plain browser —
 /// can. Top-level OBS loads are unaffected either way.
-pub(crate) const WIDGET_PAGE_CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self' http://127.0.0.1:* http://localhost:* http://[::1]:* tiktools:";
+pub(crate) const WIDGET_PAGE_CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self' http://127.0.0.1:* http://localhost:* tiktools:";
 
 /// CSP for a served widget HTML body. The bundle pages carry one inline
 /// importmap (browsers do not fetch external ones); instead of opening
