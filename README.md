@@ -165,6 +165,44 @@ default — earlier versions stay installable from the plugin's version list, an
 deleting an old tag does not break anything. Marking the GitHub release as a
 pre-release puts its plugins in the `beta` channel instead of `stable`.
 
+### Bumping plugin versions
+
+Never rewrite versions by hand across manifests and tests. One script owns
+the constants: discovery (`plugins/*/plugin.json`), the version of record,
+and the hardcoded `manifest.version` test assertions each bump rewrites.
+
+```bash
+bun run bump -- --list                          # current versions
+bun run bump -- patch moderation textintel      # patch bumps
+bun run bump -- minor event-gateway             # minor bump
+bun run bump -- --set moderation=0.3.0           # explicit version
+bun run bump -- patch vad --dry-run              # preview only
+```
+
+A bump rewrites only the plugin's `plugin.json` version and its Rust test
+assertions (formatting-preserving). Afterwards: run `bun run check`,
+sync TikTools' fixtures (`bun scripts/sync-plugin-fixtures.ts` in the
+TikTools checkout), commit, then dispatch the workflow above with a new
+tag. The git tag remains only a container — bump the tag for every
+release that changes any plugin.
+
+### Should artifacts be mirrored into TikTools-app?
+
+No — mirror manifests, not binaries. TikTools already installs these
+plugins directly from this repository's GitHub releases (Plugins →
+Explore: type `owner/repo`; downloads are verified against
+`SHA256SUMS.txt`, releases merge by semver per plugin). Copying `.plugin`
+archives into the TikTools git tree would duplicate every release binary
+into history, drift from the published checksums, and add a second
+publication path to keep in sync for zero user benefit.
+
+What TikTools does mirror today is exactly the right layer: byte-exact
+copies of eight `plugin.json` manifests under `tests/fixtures/plugins/`,
+pins what host tests exercise, and is kept honest by
+`sync-plugin-fixtures.ts --check` in CI. If a future host test needs a
+packaged binary, fetch the pinned release asset (tag + checksum) in CI
+instead of committing it.
+
 ### Installing from GitHub
 
 Users never need to visit the Releases page. In TikTools: **Plugins → Explore**,
