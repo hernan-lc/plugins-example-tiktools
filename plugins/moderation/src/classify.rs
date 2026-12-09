@@ -83,12 +83,64 @@ pub struct ModerationClassifier {
 
 const MAX_SEQUENCE_TOKENS: usize = 512;
 
+/// Longest same-character run fed to the textintel preprocessing engine.
+/// Mirrors the textintel plugin: the upstream rebus decoder tokenizes
+/// punctuation floods per character and its beam cost grows quadratically
+/// with run length (a 220-char bang run inside the moderation budget
+/// alone costs ~350ms first-seen). Collapsing runs above this cap bounds
+/// preprocessing without touching ordinary elongated words.
+const MAX_ANALYSIS_RUN_CHARS: usize = 8;
+
+fn collapse_long_runs(text: &str) -> String {
+    let mut run = 1usize;
+    let mut previous: Option<char> = None;
+    let mut needs_collapse = false;
+    for ch in text.chars() {
+        if Some(ch) == previous {
+            run += 1;
+            needs_collapse |= run > MAX_ANALYSIS_RUN_CHARS;
+        } else {
+            run = 1;
+            previous = Some(ch);
+        }
+    }
+    if !needs_collapse {
+        return text.to_owned();
+    }
+    let mut collapsed = String::with_capacity(text.len());
+    let mut run = 0usize;
+    let mut previous: Option<char> = None;
+    for ch in text.chars() {
+        if Some(ch) == previous {
+            run += 1;
+            if run > MAX_ANALYSIS_RUN_CHARS {
+                continue;
+            }
+        } else {
+            run = 1;
+            previous = Some(ch);
+        }
+        collapsed.push(ch);
+    }
+    collapsed
+}
+
 impl ModerationClassifier {
     pub fn load(
         model_dir: &std::path::Path,
         tokenizer: Tokenizer,
     ) -> anyhow::Result<Self> {
-        let engine = textintel::TextIntelligence::production_local()
+        // Same narrowed rebus beam as the textintel plugin: the upstream
+        // width clones accumulated candidate text per expansion, which is
+        // quadratic in token count for leet-dense chat text.
+        let config = textintel::EngineConfig {
+            beam_width: 8,
+            ..Default::default()
+        };
+        let engine = textintel::TextIntelligence::builder()
+            .config(config)
+            .production_local()
+            .build()
             .unwrap_or_else(|_| textintel::TextIntelligence::default());
         let session = DecisionSession::load(model_dir)?;
         Ok(Self {
@@ -110,7 +162,7 @@ impl ModerationClassifier {
         if !settings.use_textintel {
             return (text.to_owned(), false, serde_json::json!({}));
         }
-        let fingerprint = match self.engine.analyze(text) {
+        let fingerprint = match self.engine.analyze(&collapse_long_runs(text)) {
             Ok(fingerprint) => fingerprint,
             Err(_) => return (text.to_owned(), false, serde_json::json!({})),
         };
@@ -220,6 +272,13 @@ mod tests {
         let options = moderation_options();
         let names: Vec<&str> = options.iter().map(|choice| choice.name.as_str()).collect();
         assert_eq!(names, vec!["low", "medium", "high"]);
+    }
+
+    #[test]
+    fn collapse_leaves_short_runs_untouched() {
+        assert_eq!(collapse_long_runs("hoooola"), "hoooola");
+        assert_eq!(collapse_long_runs("!!!!!!!!"), "!!!!!!!!");
+        assert_eq!(collapse_long_runs("!!!!!!!!!"), "!!!!!!!!");
     }
 
     #[test]

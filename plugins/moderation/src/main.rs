@@ -14,8 +14,8 @@ use std::thread;
 use serde_json::{json, Value};
 use tiktools_plugin_sdk::prelude::*;
 use tiktools_moderation_plugin::{
-    decision::moderation_decision, model, moderation_annotation, ModerationClassifier,
-    ModerationSettings,
+    decision::moderation_decision, model, moderation_annotation, BackgroundLoader,
+    LoaderSnapshot, ModerationClassifier, ModerationSettings,
 };
 use tiktools_moderation_plugin::tokenizer::Tokenizer;
 
@@ -39,7 +39,11 @@ fn scoped_data_dir(root: &Path) -> PathBuf {
 #[derive(Default)]
 struct ModerationPlugin {
     data_dir: Option<PathBuf>,
-    classifier: Option<Arc<Mutex<ModerationClassifier>>>,
+    /// Single-flight background classifier load. The first load
+    /// (tokenizer, ONNX session and warmup inference, ~10s cold) runs on
+    /// a side thread so it never blocks the serialized process loop;
+    /// enrichment passes through until the classifier is ready.
+    loader: Arc<BackgroundLoader<Arc<Mutex<ModerationClassifier>>>>,
     download: Arc<Mutex<DownloadState>>,
     last_progress: Option<(String, u64)>,
 }
@@ -55,26 +59,46 @@ impl ModerationPlugin {
         Ok(model::model_dir(&self.dir()?))
     }
 
-    /// The classifier loads lazily once every model file is present. A load
-    /// failure does not poison future attempts: the next event retries, so a
+    /// Non-blocking classifier access for the enrich/stage path: ready
+    /// value when loaded, otherwise `None` (pass-through) after spawning
+    /// the single background load when the model files are present. A
+    /// failed load is retried in the background by the next event, so a
     /// download finishing mid-stream needs no restart.
-    fn classifier(&mut self) -> PluginResult<Arc<Mutex<ModerationClassifier>>> {
-        if let Some(classifier) = &self.classifier {
-            return Ok(Arc::clone(classifier));
+    fn classifier_pass_through(&mut self) -> Option<Arc<Mutex<ModerationClassifier>>> {
+        if let Some(classifier) = self.loader.get_ready() {
+            return Some(classifier);
+        }
+        if self.loader.snapshot() == LoaderSnapshot::Loading {
+            return None;
+        }
+        let model_dir = self.model_dir().ok()?;
+        if !model::model_present(&model_dir) {
+            return None;
+        }
+        self.loader
+            .try_get_or_start(move || load_classifier(&model_dir))
+    }
+
+    /// Blocking classifier access for the explicit classify action, whose
+    /// manifest timeout (15s) is sized for a cold load. Waits for the
+    /// in-flight background load instead of starting a second session.
+    fn classifier_blocking(&mut self) -> PluginResult<Arc<Mutex<ModerationClassifier>>> {
+        if let Some(classifier) = self.loader.get_ready() {
+            return Ok(classifier);
         }
         let model_dir = self.model_dir()?;
-        if !model::model_present(&model_dir) {
+        if !model::model_present(&model_dir) && self.loader.snapshot() == LoaderSnapshot::NotStarted
+        {
             return Err(PluginError::other(
                 "moderation model is not ready; run prepare and wait",
             ));
         }
-        let tokenizer = Tokenizer::from_file(&model_dir.join("tokenizer.json"))
-            .map_err(|error| PluginError::other(error.to_string()))?;
-        let classifier = ModerationClassifier::load(&model_dir, tokenizer)
-            .map_err(|error| PluginError::other(format!("could not load the model: {error}")))?;
-        let classifier = Arc::new(Mutex::new(classifier));
-        self.classifier = Some(Arc::clone(&classifier));
-        Ok(classifier)
+        self.loader
+            .get_blocking(
+                move || load_classifier(&model_dir),
+                std::time::Duration::from_secs(12),
+            )
+            .map_err(PluginError::other)
     }
 
     fn prepare(&mut self) -> PluginResult<ActionResult> {
@@ -89,6 +113,9 @@ impl ModerationPlugin {
         let model_dir = self.model_dir()?;
         if model::model_present(&model_dir) {
             *self.download.lock().expect("download state") = DownloadState::Ready;
+            // Warm the classifier in the background too: prepare is the
+            // explicit user signal that moderation will be used.
+            let _ = self.classifier_pass_through();
             return Ok(ActionResult::summary("Moderation model is ready").result(json!({
                 "status": "ready",
                 "cached": true,
@@ -163,7 +190,7 @@ impl ModerationPlugin {
             return Err(PluginError::invalid_request("text is required"));
         }
         let settings = ModerationSettings::from_value(&Value::Null);
-        let classifier = self.classifier()?;
+        let classifier = self.classifier_blocking()?;
         let evidence = classifier
             .lock()
             .expect("classifier")
@@ -214,6 +241,23 @@ impl ModerationPlugin {
     }
 }
 
+/// Loads the classifier on the loader thread, then runs one throwaway
+/// classification so first-inference costs (WebGPU shader compile, engine
+/// caches) are paid during warmup instead by the first real event.
+fn load_classifier(model_dir: &Path) -> Result<Arc<Mutex<ModerationClassifier>>, String> {
+    let tokenizer = Tokenizer::from_file(&model_dir.join("tokenizer.json"))
+        .map_err(|error| error.to_string())?;
+    let mut classifier = ModerationClassifier::load(model_dir, tokenizer)
+        .map_err(|error| format!("could not load the model: {error}"))?;
+    match classifier.classify("warm up", &ModerationSettings::default()) {
+        Ok(_) => eprintln!("moderation: classifier warmed up"),
+        Err(error) => {
+            eprintln!("moderation: warmup classification failed ({error}); continuing")
+        }
+    }
+    Ok(Arc::new(Mutex::new(classifier)))
+}
+
 fn download_all(model_dir: &Path, state: &Arc<Mutex<DownloadState>>) -> anyhow::Result<()> {
     let client = reqwest::blocking::Client::builder()
         .user_agent(concat!("tiktools-moderation/", env!("CARGO_PKG_VERSION")))
@@ -243,6 +287,11 @@ impl Plugin for ModerationPlugin {
         fs::create_dir_all(&data_dir)
             .map_err(|error| PluginError::other(format!("could not create data directory: {error}")))?;
         self.data_dir = Some(data_dir);
+        // Start the ~10s cold load (session + warmup inference) on a side
+        // thread now, while the host is still starting other plugins.
+        // Enrichment passes through until it lands instead of blocking
+        // the serialized loop and expiring every queued call's budget.
+        let _ = self.classifier_pass_through();
         Ok(())
     }
 
@@ -286,11 +335,14 @@ impl Plugin for ModerationPlugin {
         if comment.trim().is_empty() {
             return Ok(EventEnrichmentResult::default());
         }
-        // A missing or not-yet-downloaded model must never break the chat
-        // pipeline: enrichment passes through quietly until prepare finishes.
-        let classifier = match self.classifier() {
-            Ok(classifier) => classifier,
-            Err(_) => return Ok(EventEnrichmentResult::default()),
+        // A missing, still-loading, or failed model must never break the
+        // chat pipeline: enrichment passes through quietly (starting or
+        // retrying the background load when the files are present) until
+        // the classifier is ready. Classification behavior once ready is
+        // unchanged.
+        let classifier = match self.classifier_pass_through() {
+            Some(classifier) => classifier,
+            None => return Ok(EventEnrichmentResult::default()),
         };
         let evidence = match classifier
             .lock()

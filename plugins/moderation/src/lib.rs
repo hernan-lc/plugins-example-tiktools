@@ -12,6 +12,7 @@
 //! - [`classify`] — the analyze pipeline tying preprocessing to inference.
 //! - [`decision`] — the decision-stage suppression proposal.
 //! - [`settings`] — lenient per-field settings parsing.
+//! - [`warmup`] — single-flight background loading for the classifier.
 
 pub mod classify;
 pub mod decision;
@@ -19,7 +20,9 @@ pub mod model;
 pub mod prompt;
 pub mod settings;
 pub mod tokenizer;
+pub mod warmup;
 
 pub use classify::{moderation_annotation, ModerationClassifier, ModerationEvidence};
 pub use decision::moderation_decision;
 pub use settings::ModerationSettings;
+pub use warmup::{BackgroundLoader, LoaderSnapshot};

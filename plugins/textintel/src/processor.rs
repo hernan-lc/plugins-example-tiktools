@@ -4,7 +4,10 @@
 //! caches. It decides *what* gets analyzed and *when* caches invalidate;
 //! [`crate::mapping`] owns rendering fingerprints into annotations and views.
 
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex, MutexGuard},
+};
 
 use serde_json::{json, Map, Value};
 use tiktools_plugin_sdk::{PluginError, PluginResult, TextView};
@@ -27,11 +30,124 @@ pub fn build_engine(mode: EngineMode) -> PluginResult<textintel::TextIntelligenc
     match mode {
         EngineMode::Default => Ok(textintel::TextIntelligence::default()),
         EngineMode::ProductionLocalLite | EngineMode::ProductionLocal => {
-            textintel::TextIntelligence::production_local().map_err(|error| {
-                PluginError::other(format!("could not build the textintel engine: {error}"))
-            })
+            // The rebus beam clones the accumulated candidate text per
+            // expansion, so its cost grows quadratically with token count
+            // and text length (measured: a 21-token leet-dense message costs
+            // ~110ms at the upstream width of 20, ~45ms at 8; a 40-token one
+            // ~353ms vs ~139ms). Chat-length decoding does not need the
+            // wide beam, so narrow it for the production presets. The
+            // `default` mode above keeps the stock engine untouched.
+            let config = textintel::EngineConfig {
+                beam_width: 8,
+                ..Default::default()
+            };
+            textintel::TextIntelligence::builder()
+                .config(config)
+                .production_local()
+                .build()
+                .map_err(|error| {
+                    PluginError::other(format!("could not build the textintel engine: {error}"))
+                })
         }
     }
+}
+
+/// Longest same-character run fed to the engine. The upstream rebus
+/// decoder tokenizes punctuation floods into per-character tokens and its
+/// beam clones the accumulated text per expansion, so cost grows
+/// quadratically with run length (measured first-seen: 420 `!` ≈ 1.25s,
+/// 80 ≈ 54ms, 20 ≈ 8ms). Collapsing runs above this cap to the cap bounds
+/// that cost (~5ms) while leaving ordinary elongated chat words
+/// (`hoooola`) and every other current input untouched: no normal word
+/// repeats one character nine times. The annotation `normalized`/`tts`
+/// text derives from the collapsed analysis input; repetition evidence
+/// still sees a maximal flood pattern, and the raw comment stays intact
+/// on the event itself.
+const MAX_ANALYSIS_RUN_CHARS: usize = 8;
+
+/// Collapses same-character runs longer than [`MAX_ANALYSIS_RUN_CHARS`]
+/// down to the cap. Returns the input unchanged (borrowed copy) when no
+/// run exceeds the cap.
+fn collapse_long_runs(text: &str) -> String {
+    let mut run = 1usize;
+    let mut previous: Option<char> = None;
+    let mut needs_collapse = false;
+    for ch in text.chars() {
+        if Some(ch) == previous {
+            run += 1;
+            needs_collapse |= run > MAX_ANALYSIS_RUN_CHARS;
+        } else {
+            run = 1;
+            previous = Some(ch);
+        }
+    }
+    if !needs_collapse {
+        return text.to_owned();
+    }
+    let mut collapsed = String::with_capacity(text.len());
+    let mut run = 0usize;
+    let mut previous: Option<char> = None;
+    for ch in text.chars() {
+        if Some(ch) == previous {
+            run += 1;
+            if run > MAX_ANALYSIS_RUN_CHARS {
+                continue;
+            }
+        } else {
+            run = 1;
+            previous = Some(ch);
+        }
+        collapsed.push(ch);
+    }
+    collapsed
+}
+
+/// Background engine-build state. The process loop is single-threaded, so
+/// a synchronous first build (measured ~1.5s warm-page, ~6.4s cold in the
+/// staged binary) blocks every queued call behind it; their 250ms budgets
+/// expire in the host queue and escalate the circuit breaker. Building on
+/// a side thread and passing enrichment through until ready keeps the
+/// pipe free. Only one build runs at a time: transitions out of `Idle` /
+/// same-mode `Failed` are the only spawn points.
+enum EngineWarmup {
+    Idle,
+    Loading,
+    Ready(EngineMode, Box<textintel::TextIntelligence>),
+    Failed(EngineMode),
+}
+
+fn lock_warmup(slot: &Mutex<EngineWarmup>) -> MutexGuard<'_, EngineWarmup> {
+    slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn spawn_warmup_thread(slot: Arc<Mutex<EngineWarmup>>, mode: EngineMode) {
+    std::thread::spawn(move || {
+        let outcome = build_engine(mode).map(|engine| {
+            // Pay lazy first-use costs (provider/resource initialization
+            // inside the first analyze, ~0.8s measured) here, not on the
+            // first real event after the build lands.
+            let _ = engine.analyze("warm up");
+            engine
+        });
+        let mut guard = lock_warmup(&slot);
+        *guard = match outcome {
+            Ok(engine) => EngineWarmup::Ready(mode, Box::new(engine)),
+            Err(error) => {
+                eprintln!(
+                    "textintel: engine warmup for {} failed: {error}",
+                    mode.as_str()
+                );
+                EngineWarmup::Failed(mode)
+            }
+        };
+    });
+}
+
+/// Whether [`TextIntelProcessor::ensure_engine`] has a usable engine or
+/// the caller should pass this event through while a warmup build runs.
+enum EngineReadiness {
+    Ready,
+    Loading,
 }
 
 /// Cache key covering the FULL input text. Analysis runs on a truncated
@@ -52,6 +168,7 @@ fn cache_key(prefix: &str, full_text: &str) -> String {
 /// setting change clears both caches before the next event.
 pub struct TextIntelProcessor {
     engine: Option<(EngineMode, textintel::TextIntelligence)>,
+    warmup: Arc<Mutex<EngineWarmup>>,
     settings_digest: Option<String>,
     comment_cache: BoundedCache,
     name_cache: BoundedCache,
@@ -62,6 +179,7 @@ impl Default for TextIntelProcessor {
     fn default() -> Self {
         Self {
             engine: None,
+            warmup: Arc::new(Mutex::new(EngineWarmup::Idle)),
             settings_digest: None,
             comment_cache: BoundedCache::new(64),
             name_cache: BoundedCache::new(256),
@@ -84,18 +202,93 @@ impl TextIntelProcessor {
         self.repetition_tracker.clear();
     }
 
-    /// Builds the engine lazily on first use and rebuilds only when the
-    /// engine mode changes. Settings otherwise arrive per request because
-    /// the host delivers them inside each enrich call.
-    fn ensure_engine(&mut self, mode: EngineMode) -> PluginResult<()> {
-        let rebuild = self
-            .engine
-            .as_ref()
-            .is_none_or(|(current, _)| *current != mode);
-        if rebuild {
-            self.engine = Some((mode, build_engine(mode)?));
+    /// Starts a background engine build for `mode` when none is running
+    /// or ready for it. The plugin calls this from `initialize` so the
+    /// multi-second first build overlaps process start instead of
+    /// blocking the first event; enrichments pass through until the
+    /// build lands (see [`Self::enrich_texts`]). A no-op while a build
+    /// is loading or an engine is already warmed, so concurrent triggers
+    /// never duplicate the build.
+    pub fn start_warmup(&self, mode: EngineMode) {
+        let spawn = {
+            let mut slot = lock_warmup(&self.warmup);
+            let spawn = matches!(&*slot, EngineWarmup::Idle)
+                || matches!(&*slot, EngineWarmup::Failed(failed) if *failed == mode);
+            if spawn {
+                *slot = EngineWarmup::Loading;
+            }
+            spawn
+        };
+        if spawn {
+            spawn_warmup_thread(Arc::clone(&self.warmup), mode);
         }
-        Ok(())
+    }
+
+    /// Makes an engine for `mode` available, or reports `Loading` when a
+    /// background warmup (or a background retry after a failed warmup) is
+    /// still running. Without a prior [`Self::start_warmup`] this keeps
+    /// the original lazy synchronous build, so direct library callers,
+    /// benchmarks, and tests see unchanged behavior.
+    fn ensure_engine(&mut self, mode: EngineMode) -> PluginResult<EngineReadiness> {
+        if matches!(&self.engine, Some((current, _)) if *current == mode) {
+            return Ok(EngineReadiness::Ready);
+        }
+        enum Step {
+            TakeWarmed,
+            PassThrough,
+            RetryInBackground,
+            BuildNow,
+        }
+        let step = {
+            let slot = lock_warmup(&self.warmup);
+            match &*slot {
+                EngineWarmup::Ready(warmed, _) if *warmed == mode => Step::TakeWarmed,
+                EngineWarmup::Ready(..) => Step::BuildNow,
+                EngineWarmup::Loading => Step::PassThrough,
+                EngineWarmup::Failed(failed) if *failed == mode => Step::RetryInBackground,
+                _ => Step::BuildNow,
+            }
+        };
+        match step {
+            Step::TakeWarmed => {
+                let mut slot = lock_warmup(&self.warmup);
+                if let EngineWarmup::Ready(_, engine) =
+                    std::mem::replace(&mut *slot, EngineWarmup::Idle)
+                {
+                    self.engine = Some((mode, *engine));
+                }
+                drop(slot);
+                // The slot changed under us (only possible when a failed
+                // warmup's retry landed meanwhile): build synchronously
+                // rather than reporting Ready without an engine.
+                if self.engine.is_none() {
+                    self.engine = Some((mode, build_engine(mode)?));
+                }
+                Ok(EngineReadiness::Ready)
+            }
+            Step::PassThrough => Ok(EngineReadiness::Loading),
+            Step::RetryInBackground => {
+                {
+                    let mut slot = lock_warmup(&self.warmup);
+                    *slot = EngineWarmup::Loading;
+                }
+                spawn_warmup_thread(Arc::clone(&self.warmup), mode);
+                Ok(EngineReadiness::Loading)
+            }
+            Step::BuildNow => {
+                // A warmed engine for a different mode is stale for this
+                // request; drop the slot so it cannot be taken later by
+                // mistake, then build synchronously as before.
+                {
+                    let mut slot = lock_warmup(&self.warmup);
+                    if matches!(&*slot, EngineWarmup::Ready(..)) {
+                        *slot = EngineWarmup::Idle;
+                    }
+                }
+                self.engine = Some((mode, build_engine(mode)?));
+                Ok(EngineReadiness::Ready)
+            }
+        }
     }
 
     /// Analyzes one event's texts and returns the stable annotations plus
@@ -117,7 +310,19 @@ impl TextIntelProcessor {
             self.repetition_tracker.clear();
             self.settings_digest = Some(digest);
         }
-        self.ensure_engine(settings.engine_mode)?;
+        if matches!(
+            self.ensure_engine(settings.engine_mode)?,
+            EngineReadiness::Loading
+        ) {
+            // Pass-through while a background warmup build runs: an empty
+            // result merges nothing on the host (its raw-text TTS fallback
+            // applies), and the serialized loop thread stays free for the
+            // sibling decision processor and the next events instead of
+            // queueing behind a multi-second build. Repetition history is
+            // not observed for these events, matching the fail-open
+            // timeout behavior this replaces — without the backoff storm.
+            return Ok((Map::new(), BTreeMap::new()));
+        }
         // Disjoint field borrows: the engine is immutable from here on.
         let engine = &self.engine.as_ref().expect("engine was just built").1;
         let mut annotations = Map::new();
@@ -125,6 +330,7 @@ impl TextIntelProcessor {
 
         if settings.analyze_comments && !comment.trim().is_empty() {
             let (input, truncated) = mapping::truncate_chars(comment, settings.max_input_chars);
+            let input = collapse_long_runs(&input);
             if truncated {
                 logs.push(format!(
                     "comment truncated to {} characters",
@@ -173,6 +379,7 @@ impl TextIntelProcessor {
         let mut user = Map::new();
         if settings.analyze_nicknames && !nickname.trim().is_empty() {
             let (input, _) = mapping::truncate_chars(nickname, settings.max_input_chars);
+            let input = collapse_long_runs(&input);
             let key = cache_key("n", nickname);
             let annotation = match self.name_cache.get(&key) {
                 Some(cached) => cached,
@@ -192,6 +399,7 @@ impl TextIntelProcessor {
         }
         if settings.analyze_usernames && !unique_id.trim().is_empty() {
             let (input, _) = mapping::truncate_chars(unique_id, settings.max_input_chars);
+            let input = collapse_long_runs(&input);
             let key = cache_key("u", unique_id);
             let annotation = match self.name_cache.get(&key) {
                 Some(cached) => cached,
@@ -514,5 +722,70 @@ mod tests {
                 phonetic.get("confidence").and_then(Value::as_f64)
             );
         }
+    }
+
+    #[test]
+    fn warmup_loading_passes_through_without_analysis() {
+        let mut processor = processor();
+        *lock_warmup(&processor.warmup) = EngineWarmup::Loading;
+        let mut logs = Vec::new();
+        let (annotations, views) = processor
+            .enrich_texts(&settings_json(), "hello", "Viewer", "viewer", &mut logs)
+            .unwrap();
+        // Empty maps merge nothing on the host: the event passes through
+        // with its raw-text fallback while the build runs in background.
+        assert!(annotations.is_empty());
+        assert!(views.is_empty());
+        // A second trigger must not spawn a duplicate build.
+        processor.start_warmup(EngineMode::ProductionLocalLite);
+        assert!(matches!(
+            &*lock_warmup(&processor.warmup),
+            EngineWarmup::Loading
+        ));
+    }
+
+    #[test]
+    fn warmup_failure_retries_in_background_on_next_event() {
+        let mut processor = processor();
+        *lock_warmup(&processor.warmup) = EngineWarmup::Failed(EngineMode::ProductionLocalLite);
+        let mut logs = Vec::new();
+        let (annotations, views) = processor
+            .enrich_texts(&settings_json(), "hello", "Viewer", "viewer", &mut logs)
+            .unwrap();
+        assert!(annotations.is_empty());
+        assert!(views.is_empty());
+        assert!(matches!(
+            &*lock_warmup(&processor.warmup),
+            EngineWarmup::Loading
+        ));
+    }
+
+    #[test]
+    fn punctuation_flood_is_run_collapsed_before_analysis() {
+        let mut processor = processor();
+        let mut logs = Vec::new();
+        let flood = format!("{} mira esto", "!".repeat(200));
+        let (annotations, _) = processor
+            .enrich_texts(&settings_json(), &flood, "Viewer", "viewer", &mut logs)
+            .unwrap();
+        let normalized = annotations["comment"]["normalized"]
+            .as_str()
+            .expect("normalized text");
+        assert!(
+            !normalized.contains("!!!!!!!!!"),
+            "run above the cap survived analysis: {normalized}"
+        );
+        assert!(annotations["comment"].get("composition").is_some());
+        // The repetition pattern evidence still fires on the flood.
+        assert_eq!(annotations["comment"]["repetition"]["pattern"], true);
+    }
+
+    #[test]
+    fn collapse_leaves_short_runs_untouched() {
+        assert_eq!(collapse_long_runs("hoooola"), "hoooola");
+        assert_eq!(collapse_long_runs("😂😂😂"), "😂😂😂");
+        assert_eq!(collapse_long_runs("!!!!!!!!"), "!!!!!!!!");
+        assert_eq!(collapse_long_runs("!!!!!!!!!"), "!!!!!!!!");
+        assert_eq!(collapse_long_runs("aabbaa"), "aabbaa");
     }
 }

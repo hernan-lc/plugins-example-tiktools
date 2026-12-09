@@ -16,6 +16,17 @@ struct TextIntelPlugin {
 }
 
 impl Plugin for TextIntelPlugin {
+    fn initialize(&mut self, _context: &PluginContext) -> PluginResult<()> {
+        // Build the default engine on a side thread: the first-build cost
+        // (seconds cold) must not block the serialized process loop, or
+        // every call queued behind it expires its 250ms budget and
+        // escalates the host circuit breaker. Enrichments pass through
+        // until the build lands; see `TextIntelProcessor::start_warmup`.
+        self.processor
+            .start_warmup(TextIntelSettings::default().engine_mode);
+        Ok(())
+    }
+
     fn enrich(
         &mut self,
         _context: &PluginContext,
